@@ -44,7 +44,11 @@ jobs:
       - name: Install
         run: vp install
 
+      # The prepared server compile cache adds ~150 files and trips the payload
+      # file limit outside release.yml; the server builds its cache on first run.
       - name: Build installer
+        env:
+          T3CODE_DESKTOP_UNTRUSTED_BUNDLE: "true"
         run: node scripts/build-desktop-artifact.ts --platform win --target nsis --arch x64 --verbose --keep-stage
 
       - name: List packaged files
