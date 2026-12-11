@@ -45,7 +45,15 @@ jobs:
         run: vp install
 
       - name: Build installer
-        run: node scripts/build-desktop-artifact.ts --platform win --target nsis --arch x64 --verbose
+        run: node scripts/build-desktop-artifact.ts --platform win --target nsis --arch x64 --verbose --keep-stage
+
+      - name: List packaged files
+        if: failure()
+        shell: pwsh
+        run: |
+          Get-ChildItem "$env:TEMP" -Directory -Filter 't3code-desktop-win-stage-*' |
+            ForEach-Object { Get-ChildItem (Join-Path $_.FullName 'app/dist/win-unpacked') -Recurse -File } |
+            ForEach-Object { $_.FullName }
 
       - name: Upload installer
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
