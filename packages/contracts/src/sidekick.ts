@@ -29,6 +29,25 @@ export function sameModelSelection(
   return left.instanceId === right.instanceId && left.model === right.model;
 }
 
+/**
+ * The sidekick a delegated sidekick thread gets in a sidekick chain: the entry
+ * after `current` in `chain`, or null when `current` is not in it or is last.
+ */
+export function nextSidekickInChain(
+  chain: ReadonlyArray<ModelSelection>,
+  current: Pick<ModelSelection, "instanceId" | "model">,
+): ModelSelection | null {
+  const index = chain.findIndex((entry) => sameModelSelection(entry, current));
+  if (index < 0) return null;
+  // Only a model that first appears later in the chain can follow, so a chain
+  // that repeats a model still ends instead of cycling.
+  const earlier = chain.slice(0, index + 1);
+  const next = chain
+    .slice(index + 1)
+    .find((entry) => !earlier.some((seen) => sameModelSelection(seen, entry)));
+  return next ?? null;
+}
+
 export function sidekickModelLabel(
   selection: Pick<ModelSelection, "instanceId" | "model">,
   provider: Pick<ServerProvider, "displayName" | "models"> | undefined,

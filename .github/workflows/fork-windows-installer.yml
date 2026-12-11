@@ -1,0 +1,70 @@
+name: Fork Windows installer
+
+# Builds an unsigned Par3 Windows x64 installer (NSIS .exe) for this fork and
+# attaches it to the run, so a branch can be tried without a local Windows
+# toolchain. Release builds still go through release.yml. Skipped on upstream.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [fork/main]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-windows-installer-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build Windows installer (x64)
+    if: github.repository_owner != 'pingdotgg'
+    runs-on: windows-2025
+    timeout-minutes: 70
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
+
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1.15.0
+        with:
+          node-version-file: package.json
+          cache: false
+          run-install: false
+
+      - name: Install
+        run: vp install
+
+      # The prepared server compile cache adds ~150 files and trips the payload
+      # file limit outside release.yml; the server builds its cache on first run.
+      - name: Build installer
+        env:
+          T3CODE_DESKTOP_UNTRUSTED_BUNDLE: "true"
+        run: node scripts/build-desktop-artifact.ts --platform win --target nsis --arch x64 --verbose --keep-stage
+
+      - name: List packaged files
+        if: failure()
+        shell: pwsh
+        run: |
+          Get-ChildItem "$env:TEMP" -Directory -Filter 't3code-desktop-win-stage-*' |
+            ForEach-Object { Get-ChildItem (Join-Path $_.FullName 'app/dist/win-unpacked') -Recurse -File } |
+            ForEach-Object { $_.FullName }
+
+      - name: Upload installer
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: par3-windows-x64-installer
+          path: |
+            release/*.exe
+            release/*.blockmap
+          if-no-files-found: error
+          retention-days: 14

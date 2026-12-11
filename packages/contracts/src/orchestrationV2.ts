@@ -4235,6 +4235,8 @@ export const OrchestrationV2Command = Schema.Union([
     messageText: Schema.optional(TrimmedNonEmptyString),
     title: Schema.optional(TrimmedNonEmptyString),
     modelSelection: ModelSelection,
+    /** The child's own sidekick, from the project's sidekick chain. */
+    sidekickModelSelection: Schema.optional(ModelSelection),
     runtimeMode: RuntimeMode,
     interactionMode: ProviderInteractionMode,
     workspaceStrategy: Schema.optional(OrchestrationV2ThreadLaunchWorkspaceStrategy),

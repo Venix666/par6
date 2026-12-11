@@ -130,6 +130,10 @@ vi.mock(import("./SpecModeSettings"), async (original) => ({
   ...(await original()),
   SpecModeSettings: (() => null) as never,
 }));
+vi.mock(import("./SidekickChainSettings"), async (original) => ({
+  ...(await original()),
+  SidekickChainSettings: (() => null) as never,
+}));
 
 vi.mock(import("../files/projectFilesQueryState"), async (original) => ({
   ...(await original()),
