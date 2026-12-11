@@ -106,6 +106,17 @@ export const SIDEKICK_CHILD_PREAMBLE = `You are the sidekick on this task: a lea
   Open issues: anything left or uncertain
   Workspace: the checkout path, when you work in a separate worktree`;
 
+/** For a sidekick that has its own sidekick (a sidekick chain): it may pass parts of the brief down. */
+export const SIDEKICK_CHAIN_CHILD_PREAMBLE = `You are the sidekick on this task: a lead agent wrote this brief and will review your work.
+- Stay in the brief's scope. If the brief is wrong or unsafe, say so in your report instead of working around it.
+- Do not commit. You have a sidekick of your own: delegate self-contained parts of this brief to it and review its reports, but stay accountable for the whole brief.
+- End every turn with a report in this shape:
+  Status: done | blocked | needs_decision
+  Changed: what you changed, by file
+  Commands: what you ran and the result
+  Open issues: anything left or uncertain
+  Workspace: the checkout path, when you work in a separate worktree`;
+
 export const T3_CODE_ORCHESTRATION_INSTRUCTIONS = `
 
 ${t3CodeOrchestrationSections().join("\n\n")}

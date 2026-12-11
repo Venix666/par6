@@ -66,6 +66,7 @@ import {
   type ServerProvider,
   type ServerProviderModel,
   ThreadId,
+  nextSidekickInChain,
   sameModelSelection,
   isOrchestrationV2WorkActive,
   latestProviderTurnForAttempt,
@@ -73,7 +74,10 @@ import {
   liveQuestionRequestIds,
   SECRET_REQUEST_UNSAVED_NOTE,
 } from "@t3tools/contracts";
-import { SIDEKICK_CHILD_PREAMBLE } from "@t3tools/provider-core/server/orchestrationInstructions";
+import {
+  SIDEKICK_CHAIN_CHILD_PREAMBLE,
+  SIDEKICK_CHILD_PREAMBLE,
+} from "@t3tools/provider-core/server/orchestrationInstructions";
 import { getProviderOptionCurrentValue, withLegacyUltracodeEffort } from "@t3tools/shared/model";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import { runRanAfter } from "@t3tools/shared/orchestrationV2ThreadError";
@@ -1555,6 +1559,28 @@ const make = Effect.gen(function* () {
         `Project ${project.id} has no default model, so this caller cannot pick one for it.`,
       );
     return selection;
+  });
+  // A task that runs on the thread's sidekick gets the next model of the project's
+  // sidekick chain as its own sidekick, when that model can serve it.
+  const chainedSidekickFor = Effect.fn("OrchestratorMcpService.chainedSidekickFor")(function* (
+    projectId: ProjectId,
+    sidekick: ModelSelection,
+  ) {
+    const settings = yield* serverSettings.getSettings.pipe(Effect.orElseSucceed(() => null));
+    if (settings === null) return null;
+    const next = nextSidekickInChain(
+      resolveProjectSettings(settings, projectId).settings.sidekickChain,
+      sidekick,
+    );
+    if (next === null || Option.isNone(threadSidekick)) return next;
+    return yield* threadSidekick.value.validate({ projectId, lead: sidekick, sidekick: next }).pipe(
+      Effect.as(next),
+      Effect.catch((error) =>
+        Effect.logWarning(
+          `Sidekick chain stops at ${sidekick.model}: ${next.model} on ${next.instanceId} cannot be its sidekick. ${error.reason}`,
+        ).pipe(Effect.as(null)),
+      ),
+    );
   });
   const secretRequests = yield* SecretRequests.SecretRequests;
 
@@ -3416,6 +3442,9 @@ const make = Effect.gen(function* () {
       const runsOnSidekick =
         parent.thread.sidekickModelSelection != null &&
         sameModelSelection(target.modelSelection, parent.thread.sidekickModelSelection);
+      const childSidekick = runsOnSidekick
+        ? yield* chainedSidekickFor(parent.thread.projectId, target.modelSelection)
+        : null;
       const runtimeMode = yield* resolveRuntimeMode(
         parent.thread.runtimeMode,
         input.runtimeMode,
@@ -3514,10 +3543,18 @@ const make = Effect.gen(function* () {
               parentNodeId,
               task: taskPrompt(input),
               ...(runsOnSidekick
-                ? { messageText: taskPrompt(input, SIDEKICK_CHILD_PREAMBLE) }
+                ? {
+                    messageText: taskPrompt(
+                      input,
+                      childSidekick === null
+                        ? SIDEKICK_CHILD_PREAMBLE
+                        : SIDEKICK_CHAIN_CHILD_PREAMBLE,
+                    ),
+                  }
                 : {}),
               ...(title === undefined ? {} : { title }),
               modelSelection: target.modelSelection,
+              ...(childSidekick === null ? {} : { sidekickModelSelection: childSidekick }),
               runtimeMode,
               interactionMode,
               ...(workspaceStrategy === undefined ? {} : { workspaceStrategy }),

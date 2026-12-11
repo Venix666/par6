@@ -1516,6 +1516,14 @@ const SETTINGS_SEARCH_ITEMS = [
     scope: "project-defaults",
   },
   {
+    id: "sidekick-chain",
+    title: msg("Sidekick chain"),
+    to: "/settings/projects",
+    searchTerms: [msg("sidekick chain nested delegate delegation lead cheaper model sub-sidekick")],
+    environmentOnly: true,
+    scope: "project-defaults",
+  },
+  {
     id: "spec-mode",
     title: msg("Spec mode"),
     to: "/settings/projects",

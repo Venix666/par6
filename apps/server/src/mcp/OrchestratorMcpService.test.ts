@@ -4432,7 +4432,10 @@ describe("OrchestratorMcpService provider resolution", () => {
       }) as OrchestrationV2ThreadProjection;
 
     const run = <A, E>(
-      options: { readonly sidekickEnabled?: boolean },
+      options: {
+        readonly sidekickEnabled?: boolean;
+        readonly settings?: Parameters<typeof ServerSettings.layerTest>[0];
+      },
       body: (input: {
         readonly service: OrchestratorMcpService.OrchestratorMcpService["Service"];
         readonly dispatched: Ref.Ref<ReadonlyArray<Record<string, unknown>>>;
@@ -4472,7 +4475,7 @@ describe("OrchestratorMcpService provider resolution", () => {
                 } as never),
               ),
           }),
-          ServerSettings.layerTest({}),
+          ServerSettings.layerTest(options.settings ?? {}),
           providerRegistryLayer([
             providerSnapshot({
               instanceId: codexInstanceId,
@@ -4517,6 +4520,45 @@ describe("OrchestratorMcpService provider resolution", () => {
           assert.isTrue(messageText.startsWith("Act as the implementation sub-agent"));
           assert.include(messageText, "Status: done | blocked | needs_decision");
           assert.isTrue(messageText.endsWith("Add the parser."));
+        }),
+      ),
+    );
+
+    it.effect("a sidekick task gets the next model of the sidekick chain as its own sidekick", () =>
+      run(
+        {
+          settings: {
+            sidekickChain: [sidekick, { instanceId: codexInstanceId, model: "gpt-5.4" }],
+          },
+        },
+        ({ service, dispatched }) =>
+          Effect.gen(function* () {
+            yield* service.delegateTask(scope, {
+              task: "Add the parser.",
+              mode: "async",
+              clientRequestId: "sidekick-chain",
+            });
+            const [command] = yield* Ref.get(dispatched);
+            assert.deepEqual(command?.sidekickModelSelection, {
+              instanceId: codexInstanceId,
+              model: "gpt-5.4",
+            });
+            assert.include(String(command?.messageText), "You have a sidekick of your own");
+          }),
+      ),
+    );
+
+    it.effect("a sidekick task outside the chain gets no sidekick and may not delegate", () =>
+      run({}, ({ service, dispatched }) =>
+        Effect.gen(function* () {
+          yield* service.delegateTask(scope, {
+            task: "Add the parser.",
+            mode: "async",
+            clientRequestId: "sidekick-no-chain",
+          });
+          const [command] = yield* Ref.get(dispatched);
+          assert.isUndefined(command?.sidekickModelSelection);
+          assert.include(String(command?.messageText), "do not delegate the work further");
         }),
       ),
     );
