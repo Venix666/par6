@@ -73,6 +73,7 @@ import * as EffectWorker from "../orchestration-v2/EffectWorker.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as EventStore from "../orchestration-v2/EventStore.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
+import * as ThreadSidekick from "../orchestration-v2/ThreadSidekick.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import type { ProjectionRecordFilter } from "../orchestration-v2/ProjectionStore.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
@@ -414,6 +415,14 @@ const layerOrchestratorMcp = (
 ): Layer.Layer<OrchestratorMcpService.OrchestratorMcpService, never, McpSupportBase> => {
   let layer: Layer.Layer<OrchestratorMcpService.OrchestratorMcpService, never, McpSupportBase> =
     OrchestratorMcpService.layer;
+  if (
+    overrides.settings !== undefined ||
+    overrides.providers !== undefined ||
+    overrides.wrapProviderRegistry !== undefined ||
+    overrides.adapterInstanceIds !== undefined
+  ) {
+    layer = layer.pipe(Layer.provide(Layer.fresh(ThreadSidekick.layer)));
+  }
   if (overrides.settings !== undefined) {
     layer = layer.pipe(
       Layer.provide(ServerSettings.layerTest(overrides.settings).pipe(Layer.orDie)),
