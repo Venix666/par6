@@ -823,6 +823,7 @@ function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
     case "thread.interaction-mode.set":
     case "thread.model-selection.set":
     case "thread.sidekick.set":
+    case "thread.computer-use.set":
     case "provider-session.detach":
     case "message.dispatch":
     case "notification.delivery.accept":
@@ -5427,6 +5428,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           | "thread.interaction-mode.set"
           | "thread.model-selection.set"
           | "thread.sidekick.set"
+          | "thread.computer-use.set"
           | "provider.switch";
       }
     >,
@@ -6791,6 +6793,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             sidekickModelSelection: command.sidekickModelSelection,
             updatedAt: now,
           };
+        case "thread.computer-use.set":
+          return {
+            ...thread,
+            computerUseEnabled: command.enabled,
+            updatedAt: now,
+          };
       }
     })();
     if (command.type === "thread.pull-request-watch.checks-reopen") {
@@ -6891,6 +6899,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         // The model-selection event already carries the whole thread, so
         // projections and clients pick the sidekick up with no new event.
         case "thread.sidekick.set":
+        case "thread.computer-use.set":
           return "thread.model-selection-updated" as const;
       }
     })();
@@ -19251,6 +19260,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       case "thread.interaction-mode.set":
       case "thread.model-selection.set":
       case "thread.sidekick.set":
+      case "thread.computer-use.set":
       case "provider.switch":
         yield* dispatchThreadMutation(command, events, effects);
         break;

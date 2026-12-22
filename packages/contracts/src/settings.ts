@@ -1,4 +1,5 @@
 import { ReadAloudPreference } from "./readAloud.ts";
+import { DEFAULT_COMPUTER_USE_EMERGENCY_STOP_SHORTCUT } from "./computerUse.ts";
 import { EasDeviceHostConfigs, SimlockDeviceHostConfigs, SshDeviceHostConfigs } from "./device.ts";
 import {
   AuthOrchestrationOperateScope,
@@ -1616,6 +1617,13 @@ export const ServerSettings = Schema.Struct({
   enableAgentDeviceAccess: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   /** Enabling the Device panel must not grant providers device control. */
   enableDeviceSupport: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  /** Computer Use is off by default; agents also need the per-thread switch and explicit user approval. */
+  enableComputerUse: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  /** Sidekicks/delegated child threads stay denied unless explicitly enabled here. */
+  allowSidekickComputerUse: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  computerUseEmergencyStopShortcut: TrimmedString.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_COMPUTER_USE_EMERGENCY_STOP_SHORTCUT)),
+  ),
   deviceOnboardingCompleted: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   githubStarPromptDismissed: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   deviceHosts: SshDeviceHostConfigs.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
@@ -2431,6 +2439,9 @@ export const ServerSettingsPatch = Schema.Struct({
   ),
   enableAgentDeviceAccess: Schema.optionalKey(Schema.Boolean),
   enableDeviceSupport: Schema.optionalKey(Schema.Boolean),
+  enableComputerUse: Schema.optionalKey(Schema.Boolean),
+  allowSidekickComputerUse: Schema.optionalKey(Schema.Boolean),
+  computerUseEmergencyStopShortcut: Schema.optionalKey(TrimmedString),
   deviceOnboardingCompleted: Schema.optionalKey(Schema.Boolean),
   githubStarPromptDismissed: Schema.optionalKey(Schema.Boolean),
   deviceHosts: Schema.optionalKey(SshDeviceHostConfigs),

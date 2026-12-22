@@ -610,6 +610,8 @@ export const OrchestrationV2AppThread = Schema.Struct({
   sidekickModelSelection: Schema.NullOr(ModelSelection).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
   ),
+  /** Per-thread desktop control switch. Off by default; only human clients may toggle it. */
+  computerUseEnabled: Schema.optional(Schema.Boolean),
   runtimeMode: RuntimeMode,
   interactionMode: ProviderInteractionMode,
   branch: Schema.NullOr(GitRefName),
@@ -2743,6 +2745,8 @@ export const OrchestrationV2ThreadShell = Schema.Struct({
   sidekickModelSelection: Schema.NullOr(ModelSelection).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
   ),
+  /** Per-thread desktop control switch. Off by default; only human clients may toggle it. */
+  computerUseEnabled: Schema.optional(Schema.Boolean),
   runtimeMode: RuntimeMode,
   interactionMode: ProviderInteractionMode,
   branch: Schema.NullOr(GitRefName),
@@ -2843,6 +2847,7 @@ export const OrchestrationV2ThreadShellPatch = Schema.Struct({
   providerInstanceId: Schema.optionalKey(OrchestrationV2ThreadShell.fields.providerInstanceId),
   modelSelection: Schema.optionalKey(OrchestrationV2ThreadShell.fields.modelSelection),
   sidekickModelSelection: Schema.optionalKey(Schema.NullOr(ModelSelection)),
+  computerUseEnabled: Schema.optionalKey(Schema.Boolean),
   runtimeMode: Schema.optionalKey(OrchestrationV2ThreadShell.fields.runtimeMode),
   interactionMode: Schema.optionalKey(OrchestrationV2ThreadShell.fields.interactionMode),
   branch: Schema.optionalKey(OrchestrationV2ThreadShell.fields.branch),
@@ -3893,6 +3898,13 @@ export const OrchestrationV2Command = Schema.Union([
     commandId: CommandId,
     threadId: ThreadId,
     sidekickModelSelection: Schema.NullOr(ModelSelection),
+  }),
+  /** Human-only toggle enabling or disabling desktop computer use for this thread. */
+  Schema.Struct({
+    type: Schema.Literal("thread.computer-use.set"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    enabled: Schema.Boolean,
   }),
   Schema.Struct({
     type: Schema.Literal("provider-session.detach"),

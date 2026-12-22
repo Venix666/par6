@@ -384,6 +384,38 @@ const T3_MCP_TOOL_DEFINITIONS = {
     "device",
   ),
   device_close: tool(["Close", "Closing", "Closed", "a device"], "device", "device"),
+  computer_screenshot: tool(
+    ["Take a screenshot of", "Taking a screenshot of", "Took a screenshot of", "the desktop"],
+    "device",
+    "device",
+  ),
+  computer_list_displays: tool(
+    ["List", "Listing", "Listed", "desktop displays"],
+    "device",
+    "device",
+  ),
+  computer_mouse_move: tool(["Move", "Moving", "Moved", "the mouse pointer"], "device", "device"),
+  computer_click: tool(["Click", "Clicking", "Clicked", "on the desktop"], "device", "device"),
+  computer_drag: tool(["Drag", "Dragging", "Dragged", "on the desktop"], "device", "device"),
+  computer_scroll: tool(["Scroll", "Scrolling", "Scrolled", "on the desktop"], "device", "device"),
+  computer_type_text: tool(["Type", "Typing", "Typed", "text on the desktop"], "device", "device"),
+  computer_press_keys: tool(
+    ["Press", "Pressing", "Pressed", "keys on the desktop"],
+    "device",
+    "device",
+  ),
+  computer_wait: tool(
+    ["Wait for", "Waiting for", "Waited for", "the desktop UI"],
+    "device",
+    "device",
+  ),
+  computer_list_windows: tool(["List", "Listing", "Listed", "desktop windows"], "device", "device"),
+  computer_focus_window: tool(
+    ["Focus", "Focusing", "Focused", "a desktop window"],
+    "device",
+    "device",
+  ),
+  computer_open_app: tool(["Open", "Opening", "Opened", "a desktop app"], "device", "device"),
   run_scheduled_task_now: tool(
     ["Run", "Running", "Requested a run of", "a scheduled task"],
     "schedule-run",

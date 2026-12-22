@@ -47,6 +47,8 @@ export const RPC_REQUIRED_SCOPES = {
   ...CLIENT_GUARDED_RPC_SCOPES,
   [WS_METHODS.specsQuery]: AuthOrchestrationReadScope,
   [WS_METHODS.specsSubscribe]: AuthOrchestrationReadScope,
+  [WS_METHODS.computerUseGetState]: AuthOrchestrationReadScope,
+  [WS_METHODS.subscribeComputerUseState]: AuthOrchestrationReadScope,
   // Item contents can be agent instructions or vault ciphertext; listing them is provider admin.
   [WS_METHODS.syncSubscribe]: AuthProvidersManageScope,
   [WS_METHODS.syncRead]: AuthProvidersManageScope,
