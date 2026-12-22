@@ -206,6 +206,7 @@ export interface T3AcpInstructionState {
   readonly hasT3Mcp: boolean;
   readonly hasDeviceTools: boolean;
   readonly hasBrowserTools: boolean;
+  readonly hasComputerUseTools?: boolean;
   readonly sidekick?: T3SidekickLeadState | null;
   readonly toolExposure?: McpToolExposureMode | undefined;
 }
@@ -228,6 +229,7 @@ export function t3AcpPromptWithInstructions(input: {
     input.previousState.hasT3Mcp === input.state.hasT3Mcp &&
     input.previousState.hasDeviceTools === input.state.hasDeviceTools &&
     input.previousState.hasBrowserTools === input.state.hasBrowserTools &&
+    Boolean(input.previousState.hasComputerUseTools) === Boolean(input.state.hasComputerUseTools) &&
     input.previousState.toolExposure === input.state.toolExposure;
   if (baseUnchanged && sidekickUpdate === null) return input.prompt;
   const instructions = [
@@ -241,6 +243,7 @@ export function t3AcpPromptWithInstructions(input: {
             ? [
                 ...(input.state.hasBrowserTools ? [T3_CODE_BROWSER_TOOL_INSTRUCTIONS.trim()] : []),
                 ...(input.state.hasDeviceTools ? [T3_CODE_DEVICE_TOOL_INSTRUCTIONS] : []),
+                ...(input.state.hasComputerUseTools ? [T3_CODE_COMPUTER_USE_INSTRUCTIONS] : []),
                 T3_CODE_ORCHESTRATION_INSTRUCTIONS.trim(),
                 ...(input.state.toolExposure === "deferred-proxy"
                   ? [T3_CODE_ACP_DEFERRED_PROXY_INSTRUCTIONS]
@@ -329,6 +332,7 @@ export interface T3PromptInstructionState {
   readonly hasT3Mcp: boolean;
   readonly hasDeviceTools: boolean;
   readonly hasBrowserTools: boolean;
+  readonly hasComputerUseTools?: boolean;
   readonly hasProviderInstructions?: boolean;
   readonly sidekick: T3SidekickLeadState | null;
 }
@@ -352,6 +356,8 @@ export function t3OrchestrationInstructionUpdate(
   );
   const hadDeviceTools = previousState?.hasT3Mcp === true && previousState.hasDeviceTools;
   const hadBrowserTools = previousState?.hasT3Mcp === true && previousState.hasBrowserTools;
+  const hadComputerUseTools =
+    previousState?.hasT3Mcp === true && previousState.hasComputerUseTools === true;
   const hadProviderInstructions =
     previousState?.hasT3Mcp === true && previousState.hasProviderInstructions === true;
   const instructions = [
@@ -363,6 +369,9 @@ export function t3OrchestrationInstructionUpdate(
       : []),
     ...(state.hasT3Mcp && state.hasDeviceTools && !hadDeviceTools
       ? [T3_CODE_DEVICE_TOOL_INSTRUCTIONS.trim()]
+      : []),
+    ...(state.hasT3Mcp && state.hasComputerUseTools === true && !hadComputerUseTools
+      ? [T3_CODE_COMPUTER_USE_INSTRUCTIONS.trim()]
       : []),
     ...(state.hasT3Mcp &&
     state.hasProviderInstructions === true &&
