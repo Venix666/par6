@@ -141,7 +141,7 @@ function normalizeAppExecutable(raw: string): string {
   return base.includes(".") ? base : `${base}.exe`;
 }
 
-export function detectSensitiveActionReason(input: {
+function detectSensitiveActionReason(input: {
   readonly toolName: string;
   readonly explicitReason?: string | undefined;
   readonly window?: ComputerUseWindow | null | undefined;

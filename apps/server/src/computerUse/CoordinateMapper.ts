@@ -22,7 +22,7 @@ export interface Point2D {
   readonly y: number;
 }
 
-export function clampInt(value: number, min: number, max: number): number {
+function clampInt(value: number, min: number, max: number): number {
   const rounded = Math.round(value);
   if (rounded < min) return min;
   if (rounded > max) return max;
@@ -53,7 +53,7 @@ export function computeVirtualScreenBounds(
   };
 }
 
-export function findDisplayAtPoint(
+function findDisplayAtPoint(
   point: Point2D,
   displays: ReadonlyArray<ComputerUseDisplay>,
 ): ComputerUseDisplay | null {
@@ -66,7 +66,7 @@ export function findDisplayAtPoint(
   return displays.find((display) => display.primary) ?? displays[0] ?? null;
 }
 
-export function computeDownscaledSize(
+function computeDownscaledSize(
   width: number,
   height: number,
   maxDimension: number,

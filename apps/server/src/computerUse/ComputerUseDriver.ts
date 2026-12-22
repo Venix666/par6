@@ -7,7 +7,6 @@ import {
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
 
 export interface DriverCaptureResult {
   readonly png: Uint8Array;
@@ -151,6 +150,3 @@ export const makeUnsupportedDriver = (platform: string) => {
     }),
   });
 };
-
-export const layerUnsupported = (platform: string) =>
-  Layer.succeed(ComputerUseDriver, makeUnsupportedDriver(platform));

@@ -1857,7 +1857,7 @@ const layerComputerUseScreenshotRegistration = imageToolRegistration(
   ComputerUseHandlers.layerScreenshot,
 );
 
-export const layerComputerUseToolkit = Layer.mergeAll(
+const layerComputerUseToolkit = Layer.mergeAll(
   layerComputerUseStandardToolkitRegistration,
   layerComputerUseScreenshotRegistration,
 );

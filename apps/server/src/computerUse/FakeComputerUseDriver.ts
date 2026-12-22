@@ -71,7 +71,7 @@ export interface FakeComputerUseDriverController {
   triggerEmergencyStopHotkey: (reason?: string) => void;
 }
 
-export const DEFAULT_FAKE_DISPLAYS: ReadonlyArray<ComputerUseDisplay> = [
+const DEFAULT_FAKE_DISPLAYS: ReadonlyArray<ComputerUseDisplay> = [
   {
     id: "display:1",
     deviceName: "\\\\.\\DISPLAY1",
