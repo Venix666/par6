@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @effect-diagnostics nodeBuiltinImport:off globalConsole:off globalDate:off globalFetch:off - Standalone eval tooling; the driver runs in task containers without the monorepo's Effect runtime.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-console -- Standalone eval tooling; the driver runs in task containers without the monorepo's Effect runtime.
 /**
  * Compares arm A (Par3 solo) with arm B (Par3 Sidekick) from per-task results written by cost.ts
  * and prints a Markdown report.

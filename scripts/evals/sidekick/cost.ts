@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @effect-diagnostics nodeBuiltinImport:off globalConsole:off globalDate:off globalFetch:off - Standalone eval tooling; the driver runs in task containers without the monorepo's Effect runtime.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-console -- Standalone eval tooling; the driver runs in task containers without the monorepo's Effect runtime.
 /**
  * Prices one task's Par3 usage export at public API rates and writes the per-task result that
  * report.ts reads. Cost is API-equivalent: the runs themselves use subscriptions.

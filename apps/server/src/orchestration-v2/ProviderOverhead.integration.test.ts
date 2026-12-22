@@ -3,6 +3,7 @@
  * real orchestrator, SQLite and git checkpoints. Counts are deterministic, so they gate CI; wall time
  * fails only far above budget. `T3CODE_BENCH_TIMED=1` adds a non-gating report (see issue #31).
  */
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
@@ -14,15 +15,15 @@ import { ProviderDriverKind } from "@t3tools/contracts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import { checkpointWorkspace } from "@t3tools/provider-testing/replayWorkspace";
 
-import { makeSqlStatementCounter } from "../../integration/SqlStatementCounter.integration.ts";
+import { makeSqlStatementCounter } from "../../benchmarks/SqlStatementCounter.integration.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
-import { ClaudeOrchestratorReplayHarness } from "./Adapters/ClaudeAdapterV2.testkit.ts";
-import { CLAUDE_MODEL_SELECTION, materializeFixtureInput } from "./testkit/fixtures/shared.ts";
-import { runOrchestratorV2ProviderReplayScenario } from "./testkit/ProviderReplayHarness.ts";
+import { ClaudeOrchestratorReplayHarness } from "./Adapters/ClaudeAdapter.testkit.ts";
+import { CLAUDE_MODEL_SELECTION, materializeFixtureInput } from "../../testkit/fixtures/shared.ts";
+import { runOrchestratorV2ProviderReplayScenario } from "../../testkit/ProviderReplayHarness.ts";
 import {
   makeSyntheticClaudeTranscript,
   type SyntheticClaudeShape,
-} from "./testkit/syntheticClaudeTranscript.ts";
+} from "../../testkit/syntheticClaudeTranscript.ts";
 
 const EVENT_SINK_SPAN_PREFIX = "orchestrationV2.EventSink.";
 const EVENT_SINK_PROVIDER_BATCH_SPAN = "orchestrationV2.EventSink.providerBatch";
@@ -42,30 +43,32 @@ interface Budget {
   readonly wallBudgetMs: number;
 }
 
-// Measured on the replay harness (2026-10; includes upstream 4f431b96d8's +3 startupPhase
-// writes per workload); lower when the server gets cheaper. Streaming deltas buffer per turn,
-// and EventSink runs with tracing off so statements count only through transactions.
+// EventSink writes run with SQL tracing off, so the test counts their transactions.
+// Tool lifecycle writes bypass stream batching to keep interactive commands responsive.
+// The single-stream replay awaits each lifecycle write, so each is counted separately.
+// Ceilings keep +3 headroom for slow runners splitting batches.
 const BUDGETS: ReadonlyArray<Budget> = [
   {
     name: "W1 text reply, cold and warm",
     turns: [{ kind: "text" }, { kind: "text" }],
-    maxTransactions: 26,
+    // Usually 26.
+    maxTransactions: 29,
     maxSqlStatementsPerTurn: 194,
     wallBudgetMs: 2500,
   },
   {
     name: "W2 eight sequential tool calls",
     turns: [{ kind: "sequential_tools", toolCalls: 8 }],
-    // Usually 32; slow runners can split up to 2-3 sequential tool batches when startupPhase writes race.
-    maxTransactions: 35,
-    maxSqlStatementsPerTurn: 200,
+    // Usually 49.
+    maxTransactions: 52,
+    maxSqlStatementsPerTurn: 205,
     wallBudgetMs: 1600,
   },
   {
     name: "W3 edit then test",
     turns: [{ kind: "sequential_tools", toolCalls: 2 }],
-    // Usually 20; slow runners can split up to 2-3 batches when concurrent startupPhase writes race.
-    maxTransactions: 23,
+    // Usually 25.
+    maxTransactions: 28,
     maxSqlStatementsPerTurn: 200,
     wallBudgetMs: 1600,
   },
@@ -80,8 +83,8 @@ const BUDGETS: ReadonlyArray<Budget> = [
   {
     name: "W5 eight parallel reads",
     turns: [{ kind: "parallel_tools", toolCalls: 8 }],
-    // Usually 18; preserves +3 headroom for slow-runner batch splitting.
-    maxTransactions: 21,
+    // Usually 49.
+    maxTransactions: 52,
     maxSqlStatementsPerTurn: 200,
     wallBudgetMs: 1600,
   },
@@ -103,7 +106,7 @@ const TURN_WORK_SPAN_PREFIXES = [
   "orchestrationV2.",
   "RunFinalizationService.",
   "ProviderEventIngestor.",
-  "ClaudeAdapterV2.",
+  "ClaudeAdapter.",
 ];
 const isTurnWork = (name: string) =>
   !name.endsWith(".layer") && TURN_WORK_SPAN_PREFIXES.some((prefix) => name.startsWith(prefix));
@@ -259,6 +262,9 @@ describe("provider overhead per Claude turn", () => {
       } else {
         assert.isAtMost(wallMs, budget.wallBudgetMs * 3, `wall time: ${report}`);
       }
-    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layerSecureRandom)),
+    ),
   );
 });

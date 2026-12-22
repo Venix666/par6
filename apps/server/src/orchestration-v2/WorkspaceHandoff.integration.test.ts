@@ -19,12 +19,12 @@ import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
 
-import { CodexProviderCapabilitiesV2 } from "./Adapters/CodexAdapterV2.ts";
+import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
 import * as EffectWorker from "./EffectWorker.ts";
 import * as EventSink from "./EventSink.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
-import * as ProviderReplayHarness from "./testkit/ProviderReplayHarness.ts";
+import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import { checkpointWorkspace } from "@t3tools/provider-testing/replayWorkspace";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 
@@ -36,9 +36,9 @@ const selection = {
 } satisfies ModelSelection;
 // Claude runs one provider thread per session, so a workspace change releases it.
 const exclusiveCapabilities: OrchestrationV2ProviderCapabilities = {
-  ...CodexProviderCapabilitiesV2,
+  ...CodexProviderCapabilities,
   sessions: {
-    ...CodexProviderCapabilitiesV2.sessions,
+    ...CodexProviderCapabilities.sessions,
     supportsMultipleProviderThreadsPerSession: false,
   },
 };
@@ -47,7 +47,7 @@ const exclusiveCapabilities: OrchestrationV2ProviderCapabilities = {
 // that is about to hand off; later turns complete immediately.
 function makeAdapter(
   startedCwds: Ref.Ref<ReadonlyArray<string | null>>,
-): ProviderAdapter.ProviderAdapterV2["Service"] {
+): ProviderAdapter.ProviderAdapter["Service"] {
   return {
     instanceId: providerInstanceId,
     driver,
@@ -55,7 +55,7 @@ function makeAdapter(
     planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" }),
     openSession: (sessionInput) =>
       Effect.gen(function* () {
-        const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterV2Event>();
+        const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterEvent>();
         const now = yield* DateTime.now;
         return {
           instanceId: providerInstanceId,

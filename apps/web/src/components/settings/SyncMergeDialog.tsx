@@ -1,10 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { SyncConflict } from "@t3tools/client-runtime/sync/plan";
 import type { EnvironmentId } from "@t3tools/contracts";
-import { msg, T, useGT } from "gt-react";
+import { msg, T, useGT, useMessages } from "gt-react";
 import { useEffect, useState } from "react";
 
-import { m } from "../../i18n/messages";
 import { serverEnvironment, primaryServerKeybindingsAtom } from "../../state/server";
 import { describeCommandFailure, useApplySyncMerge, useSyncPlan } from "../../state/sync";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -56,6 +55,7 @@ function SyncMergeBody(props: {
   readonly labelOf: (environmentId: EnvironmentId) => string;
   readonly onClose: () => void;
 }) {
+  const m = useMessages();
   const plan = useSyncPlan();
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const readCommand = useAtomCommand(serverEnvironment.syncRead, { reportFailure: false });

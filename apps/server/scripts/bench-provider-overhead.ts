@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalDate:off globalConsole:off preferSchemaOverJson:off - Host-side benchmark driver.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-date, effecttsgo/global-console -- Host-side benchmark driver.
 /**
  * Measures how much longer a Claude turn takes through Par3 than through the `claude` CLI.
  * Run from the repo root: `node apps/server/scripts/bench-provider-overhead.ts --workloads W1 --n 1`.
@@ -29,7 +29,7 @@ import { repositoryRoot } from "./lib/liveServer.ts";
 import {
   makeSyntheticClaudeTranscript,
   type SyntheticClaudeShape,
-} from "../src/orchestration-v2/testkit/syntheticClaudeTranscript.ts";
+} from "../testkit/syntheticClaudeTranscript.ts";
 
 // oxlint-disable-next-line t3code/no-global-process-runtime -- Host-side script with no Effect runtime.
 const host = { platform: process.platform, arch: process.arch };

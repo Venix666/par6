@@ -21,6 +21,8 @@ import * as ServerConfig from "../config.ts";
 import { mcpServerSecretName } from "../settingsSecrets.ts";
 import { type CliAuthLocationFlags, projectLocationFlags, resolveCliAuthConfig } from "./config.ts";
 
+import { mcpUrlCommand } from "./connect.ts";
+
 const SparseSettings = Schema.Record(Schema.String, Schema.Unknown);
 const decodeSettingsJson = Schema.decodeUnknownEffect(fromLenientJson(SparseSettings));
 const encodeSettingsJson = Schema.encodeEffect(fromJsonStringPretty(SparseSettings));
@@ -346,6 +348,8 @@ const mcpRemoveCommand = Command.make("remove", {
 );
 
 export const mcpCommand = Command.make("mcp").pipe(
-  Command.withDescription("Manage the MCP servers Par3 shares with every agent."),
-  Command.withSubcommands([mcpAddCommand, mcpListCommand, mcpRemoveCommand]),
+  Command.withDescription(
+    "Print the environment MCP URL or manage the MCP servers Par3 shares with agents.",
+  ),
+  Command.withSubcommands([mcpUrlCommand, mcpAddCommand, mcpListCommand, mcpRemoveCommand]),
 );

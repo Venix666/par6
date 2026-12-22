@@ -75,11 +75,50 @@ export function deniedBy(
   return policy.document?.limits?.[capability] === false ? policy.document.organization : undefined;
 }
 
+/** Links were once a setting; a policy that locked it off still switches them off. */
+const withRetiredLinksSetting = (document: ManagedPolicyDocument): ManagedPolicyDocument => {
+  const retired = document.settings?.linkedEnvironmentsEnabled;
+  if (retired === undefined) return document;
+  const { linkedEnvironmentsEnabled: _retired, ...settings } = document.settings ?? {};
+  return {
+    ...document,
+    settings,
+    ...(retired.locked && retired.value === false
+      ? { limits: { linkedEnvironments: false, ...document.limits } }
+      : {}),
+  };
+};
+
+/**
+ * Upstream policies name the agent MCP servers `mcpServers`, which Par3 uses for its shared
+ * gateway list. An object there, or a dotted path into it, means the agent servers.
+ */
+const withAgentMcpServersKey = (document: ManagedPolicyDocument): ManagedPolicyDocument => {
+  const entries = Object.entries(document.settings ?? {});
+  if (entries.some(([key]) => key.split(".")[0] === "agentMcpServers")) return document;
+  return {
+    ...document,
+    settings: Object.fromEntries(
+      entries.map(([key, setting]) => {
+        const isAgentServers =
+          key.startsWith("mcpServers.") ||
+          (key === "mcpServers" &&
+            typeof setting.value === "object" &&
+            setting.value !== null &&
+            !Array.isArray(setting.value));
+        return [isAgentServers ? key.replace("mcpServers", "agentMcpServers") : key, setting];
+      }),
+    ),
+  };
+};
+
 /** Build the service from a decoded document; fails when the document cannot be enforced. */
 export const fromDocument = Effect.fn("ManagedPolicy.fromDocument")(function* (
   path: string,
-  document: ManagedPolicyDocument | undefined,
+  input: ManagedPolicyDocument | undefined,
 ) {
+  const document =
+    input === undefined ? undefined : withAgentMcpServersKey(withRetiredLinksSetting(input));
   if (document === undefined) {
     return ManagedPolicy.of({
       path,
@@ -137,6 +176,7 @@ function summarizeLimits(
     browserCookieImport,
     previewTunnel,
     worktreeLayoutCommands,
+    linkedEnvironments,
     providers,
     updates,
   } = document.limits ?? {};
@@ -150,6 +190,7 @@ function summarizeLimits(
     ...(browserCookieImport === undefined ? {} : { browserCookieImport }),
     ...(previewTunnel === undefined ? {} : { previewTunnel }),
     ...(worktreeLayoutCommands === undefined ? {} : { worktreeLayoutCommands }),
+    ...(linkedEnvironments === undefined ? {} : { linkedEnvironments }),
     ...(providers?.allowedDrivers === undefined && Object.keys(lockedInstanceFields).length === 0
       ? {}
       : {

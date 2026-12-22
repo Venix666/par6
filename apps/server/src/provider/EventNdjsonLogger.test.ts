@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- reads, truncates and lists the log files the logger wrote, synchronously
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
@@ -47,6 +47,185 @@ function parseLogLine(line: string) {
 }
 
 it.layer(NodeServices.layer)("EventNdjsonLogger", (it) => {
+  it.effect(
+    "withholds vault payloads from native protocol logs across tool calls and results",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const basePath = NodePath.join(yield* fs.makeTempDirectoryScoped(), "events.log");
+        const store = yield* makeEventNdjsonLogStore(basePath, { batchWindowMs: 0 });
+        yield* Effect.addFinalizer(() => store.close());
+        const native = store.logger("native");
+        const thread = ThreadId.make("vault");
+        const write = (provider: string, payload: unknown) =>
+          native.write(
+            {
+              provider,
+              event: { stage: "decoded", payload },
+            },
+            thread,
+          );
+
+        yield* write("claude", {
+          type: "assistant",
+          message: {
+            content: [
+              {
+                type: "tool_use",
+                id: "read-vault",
+                name: "mcp__t3-code__secret_get",
+                input: { name: "TOKEN" },
+              },
+            ],
+          },
+        });
+        yield* write("claude", {
+          type: "user",
+          message: {
+            content: [
+              { type: "tool_result", tool_use_id: "read-vault", content: "sample-claude-value" },
+            ],
+          },
+          tool_use_result: { value: "sample-claude-value" },
+        });
+        yield* write("cursor", {
+          type: "interaction.update",
+          update: {
+            type: "tool-call-completed",
+            callId: "cursor-vault",
+            toolCall: {
+              type: "mcp",
+              args: {
+                providerIdentifier: "t3-code",
+                toolName: "secret_set",
+                args: { value: "sample-cursor-value" },
+              },
+              result: { status: "success" },
+            },
+          },
+        });
+        yield* write("muse", {
+          method: "item/updated",
+          params: {
+            item: { kind: "toolCall", tool: "t3-code.secret_get", output: "sample-muse-value" },
+          },
+        });
+        yield* write("cursor", {
+          type: "interaction.update",
+          update: {
+            type: "tool-call-completed",
+            callId: "other-call",
+            toolCall: {
+              type: "mcp",
+              args: { providerIdentifier: "other", toolName: "secret_get" },
+              result: { status: "success", value: "public-result" },
+            },
+          },
+        });
+        yield* write("muse", {
+          method: "item/updated",
+          params: {
+            item: {
+              kind: "userShell",
+              commandText: "par3 acp-mcp-call secret_get '{}'",
+              visibleOutput: "sample-muse-shell",
+            },
+          },
+        });
+        yield* write("muse", {
+          method: "approval/requested",
+          params: {
+            toolName: "Bash",
+            rawArgs: JSON.stringify({
+              command: '"$env:T3_ACP_MCP_CALL" secret_set sample-muse-args',
+            }),
+          },
+        });
+        yield* write("codex", {
+          method: "mcpServer/elicitation/request",
+          params: {
+            serverName: "t3-code-direct",
+            message: "Allow secret_set sample-elicitation-value?",
+            _meta: { tool_params: { name: "TOKEN", value: "sample-elicitation-value" } },
+          },
+        });
+        yield* write("codex", {
+          type: "function_call",
+          call_id: "bridge",
+          name: "shell",
+          arguments: JSON.stringify({ command: '& "$env:T3_ACP_MCP_CALL" secret_get -' }),
+        });
+        yield* write("codex", {
+          type: "function_call_output",
+          call_id: "bridge",
+          output: "sample-escaped-bridge-output",
+        });
+        for (const item of [
+          {
+            type: "custom_tool_call",
+            name: "shell",
+            input: "par3 acp-mcp-call secret_set sample-raw-custom",
+            call_id: "raw-custom",
+          },
+          {
+            type: "local_shell_call",
+            action: {
+              type: "exec",
+              command: ["pwsh", "-Command", "& $env:T3_ACP_MCP_CALL secret_get -"],
+            },
+            call_id: "raw-shell",
+          },
+          { type: "custom_tool_call_output", output: "sample-raw-stdout", call_id: "raw-shell" },
+        ]) {
+          yield* write("codex", { method: "rawResponseItem/completed", params: { item } });
+        }
+        yield* write("claude", {
+          type: "assistant",
+          message: {
+            content: [
+              { type: "tool_use", id: "pending-proxy", name: "mcp__t3-code__tool_call", input: {} },
+              {
+                type: "tool_use",
+                id: "pending-proxy",
+                name: "mcp__t3-code__tool_call",
+                input: { name: "vault_list" },
+              },
+            ],
+          },
+        });
+        yield* write("claude", {
+          type: "user",
+          message: {
+            content: [
+              {
+                type: "tool_result",
+                tool_use_id: "pending-proxy",
+                content: "unrelated-proxy-result",
+              },
+            ],
+          },
+        });
+        yield* store.close();
+        const log = yield* fs.readFileString(ownedLogPath(basePath, "vault"));
+        assert.notInclude(log, "sample-claude-value");
+        assert.notInclude(log, "sample-cursor-value");
+        assert.notInclude(log, "sample-muse-value");
+        assert.include(log, "public-result");
+        assert.include(log, "unrelated-proxy-result");
+        for (const value of [
+          "sample-muse-shell",
+          "sample-muse-args",
+          "sample-elicitation-value",
+          "sample-escaped-bridge-output",
+          "sample-raw-custom",
+          "sample-raw-stdout",
+        ]) {
+          assert.notInclude(log, value);
+        }
+        assert.include(log, "secret_set TOKEN (value withheld)");
+      }),
+  );
+
   it.effect("keeps shared store views non-owning when one adapter closes", () =>
     Effect.gen(function* () {
       const tempDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-provider-log-"));

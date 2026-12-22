@@ -10,7 +10,7 @@ import {
   replaceComposerContextReferences,
 } from "@t3tools/shared/composerContextReferences";
 import { formatThreadLink } from "@t3tools/shared/threadLinks";
-import { msg } from "gt-react";
+import { mSource, msg } from "gt-react";
 import {
   buildPendingUserInputAnswers,
   normalizeSelectedOptionValues,
@@ -19,8 +19,9 @@ import {
   type PendingUserInputDraftAnswer,
 } from "@t3tools/client-runtime/state/pending-user-input";
 
-import { m, type MessageResolver } from "./i18n/messages";
-import { collectInlineContextIds } from "./lib/composerContextReferences";
+import { collectInlineContextIds } from "@t3tools/client-runtime/composer-editor/inline-context-references";
+
+import type { MessageResolver } from "./i18n/messages";
 import {
   previewAnnotationContextRecord,
   reviewCommentContextRecord,
@@ -94,7 +95,7 @@ export interface PendingUserInputProgress<Q extends UserInputQuestion = UserInpu
 export function summarizePendingUserInputAnswer(
   question: UserInputQuestion,
   draft: PendingUserInputDraftAnswer | undefined,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string | null {
   const answer = resolvePendingUserInputAnswer(question, draft);
   if (answer === null) return null;

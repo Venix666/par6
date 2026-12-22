@@ -1,4 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- the fixture needs an Ed25519 signing key.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- the fixture needs an Ed25519 signing key.
 import * as NodeCrypto from "node:crypto";
 import { describe, expect, it } from "vite-plus/test";
 

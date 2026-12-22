@@ -15,10 +15,11 @@ import { BotIcon } from "lucide-react";
 import { T, useGT, plural, part } from "gt-react";
 import { useEffect, useEffectEvent, useState } from "react";
 
-import { useProjects, useThreadShells } from "~/state/entities";
+import { useProjects } from "~/state/entities";
 import { useEnvironmentQuery } from "~/state/query";
 import { mergeConflictEnvironment } from "~/state/mergeConflicts";
 import { useAtomCommand } from "~/state/use-atom-command";
+import { environmentThreadShells } from "~/state/threads";
 import { vcsEnvironment } from "~/state/vcs";
 import {
   AlertDialog,
@@ -159,7 +160,8 @@ function RepositorySection(props: {
 
   const canWriteSourceControl = useEnvironmentScope(environmentId, AuthSourceControlWriteScope);
   const permitted = useAtomValue(mergeConflictEnvironment.resolve.permissionAtom(environmentId));
-  const threads = useThreadShells();
+  // Includes threads the tag filter hides: their running turns still touch this repository.
+  const threads = useAtomValue(environmentThreadShells.threadShellsAtom);
   const projects = useProjects();
   const turnRunning = hasRunningTurnInRepository({ environmentId, cwd, threads, projects });
   const blockedReason = mutationBlockedReason({

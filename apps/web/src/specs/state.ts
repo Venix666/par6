@@ -20,9 +20,8 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { Atom } from "effect/reactivity";
-import { msg } from "gt-react";
+import { mSource, msg, useMessages, type M } from "gt-react";
 
-import { m } from "../i18n/messages";
 import { randomUUID } from "../lib/utils";
 import { useEnvironmentQuery } from "../state/query";
 import { serverEnvironment, specsLive, specsMutate, specsQuery } from "../state/server";
@@ -165,7 +164,7 @@ export type SpecMutationOutcome =
   | { readonly ok: true; readonly document: SpecDocument }
   | { readonly ok: false; readonly message: string };
 
-export function describeSpecFailure(error: unknown): string {
+export function describeSpecFailure(error: unknown, m: M = mSource): string {
   if (typeof error === "object" && error !== null && "message" in error) {
     const message = (error as { message: unknown }).message;
     if (typeof message === "string" && message.trim().length > 0) return message;
@@ -174,6 +173,7 @@ export function describeSpecFailure(error: unknown): string {
 }
 
 export function useRunSpecMutation() {
+  const m = useMessages();
   const runMutate = useAtomCommand(specsMutate, { reportFailure: false });
   return async (
     environmentId: EnvironmentId,
@@ -186,7 +186,7 @@ export function useRunSpecMutation() {
     if (result._tag === "Success") return { ok: true, document: result.value };
     if (isAtomCommandInterrupted(result))
       return { ok: false, message: m(msg("The request was cancelled.")) };
-    return { ok: false, message: describeSpecFailure(squashAtomCommandFailure(result)) };
+    return { ok: false, message: describeSpecFailure(squashAtomCommandFailure(result), m) };
   };
 }
 
@@ -218,7 +218,7 @@ export function makeSpecRevision(revision: number): typeof NonNegativeInt.Type {
   return NonNegativeInt.make(Math.max(0, Math.trunc(revision)));
 }
 
-export function formatSpecStatusLabel(status: SpecStatus): string {
+export function formatSpecStatusLabel(status: SpecStatus, m: M = mSource): string {
   switch (status) {
     case "draft":
       return m(msg("Draft"));
@@ -259,7 +259,7 @@ export function formatSpecStatusBadgeVariant(
   }
 }
 
-export function formatSpecRoleLabel(role: SpecRole): string {
+export function formatSpecRoleLabel(role: SpecRole, m: M = mSource): string {
   switch (role) {
     case "requirements":
       return m(msg("Requirements"));

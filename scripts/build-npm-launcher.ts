@@ -73,8 +73,9 @@ const latestServerMigrationId = Effect.fn("latestServerMigrationId")(function* (
       new URL("../apps/server/src/persistence/Migrations.ts", import.meta.url),
     ),
   );
-  const ids = Array.from(migrations.matchAll(/^\s*\[(\d+), "\w+", Migration\d+\],$/gm), (match) =>
-    Number(match[1]),
+  const ids = Array.from(
+    migrations.matchAll(/^\s*\[\s*(\d+),\s*"\w+",\s*\(\) => import\(/gm),
+    (match) => Number(match[1]),
   );
   return Math.max(0, ...ids);
 });

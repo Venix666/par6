@@ -1,3 +1,4 @@
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import {
   type EnvironmentId,
@@ -21,7 +22,7 @@ import { formatEnvironmentQueryError } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { describeCommandFailure, useSyncViews } from "../../state/sync";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { formatDateTimeTimestamp, formatRelativeTimeLabel } from "../../timestampFormat";
+import { formatDateTimeTimestamp } from "../../timestampFormat";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import {
@@ -72,6 +73,7 @@ interface VaultMachine {
 
 export function VaultSettings() {
   const gt = useGT();
+  const m = useMessages();
   const { environments } = useEnvironments();
   const connected = environments.filter(
     (environment) => environment.connection.phase === "connected",
@@ -86,7 +88,7 @@ export function VaultSettings() {
     return {
       environment,
       data: result ? Option.getOrNull(AsyncResult.value(result)) : null,
-      error: result?._tag === "Failure" ? formatEnvironmentQueryError(result.cause) : null,
+      error: result?._tag === "Failure" ? formatEnvironmentQueryError(result.cause, m) : null,
     };
   });
   const members = machines.filter((machine) => machine.data?.status.member === true);
@@ -317,7 +319,7 @@ Machines that sync the vault delete it too.`,
                     <p className="truncate text-xs text-muted-foreground">
                       {entry.description ? `${entry.description} · ` : ""}
                       <T>
-                        Updated <Var>{formatRelativeTimeLabel(entry.updatedAt)}</Var>
+                        Updated <Var>{formatRelativeTimeLabel(entry.updatedAt, m)}</Var>
                       </T>
                       {entry.expiresAt ? (
                         <>
@@ -393,7 +395,7 @@ Machines that sync the vault delete it too.`,
                       {entry.outcome}
                     </span>
                     <span className="text-muted-foreground">
-                      {formatRelativeTimeLabel(entry.at)}
+                      {formatRelativeTimeLabel(entry.at, m)}
                     </span>
                   </li>
                 ))}

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- log maintenance runs in plain Promises over node:fs handles and Dirents; names hash with sha256
 /** Native and canonical views share write state to avoid races on the same thread file. */
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
@@ -25,6 +25,7 @@ import {
   toSafeThreadAttachmentSegment,
 } from "../attachmentStore.ts";
 import type * as ResourceAttribution from "../resourceTelemetry/ResourceAttribution.ts";
+import { makeVaultProtocolLogRedactor } from "./vaultProtocolLogging.ts";
 
 const MEBIBYTE = 1024 * 1024;
 const DAY_MS = 24 * 60 * 60 * 1_000;
@@ -811,17 +812,28 @@ export const makeEventNdjsonLogStore = Effect.fnUntraced(function* (
   );
 
   const loggerViews = new Map<EventNdjsonStream, ProviderEventLoggers.EventNdjsonLogger>();
+  const redactVault = makeVaultProtocolLogRedactor();
   const logger = (stream: EventNdjsonStream): ProviderEventLoggers.EventNdjsonLogger => {
     const existing = loggerViews.get(stream);
     if (existing) return existing;
 
     const write = Effect.fnUntraced(function* (event: unknown, threadId: ThreadId | null) {
       if (!shouldPersistProviderEvent(stream, event)) return;
-      let payload = yield* serializeEvent(boundProviderEventForLogging(event));
+      const provider =
+        typeof event === "object" && event !== null ? Reflect.get(event, "provider") : undefined;
+      const session =
+        typeof event === "object" && event !== null
+          ? Reflect.get(event, "providerSessionId")
+          : undefined;
+      const safeEvent =
+        stream === "native" && typeof provider === "string"
+          ? redactVault(event, `${provider}:${session ?? threadId ?? ""}`)
+          : event;
+      let payload = yield* serializeEvent(boundProviderEventForLogging(safeEvent));
       if (payload === undefined) return;
       // Escaping can expand strings beyond their input size.
       if (Buffer.byteLength(payload) > MAX_RECORD_CHARACTERS) {
-        payload = yield* serializeEvent(summarizeProviderEvent(event));
+        payload = yield* serializeEvent(summarizeProviderEvent(safeEvent));
         if (payload === undefined) return;
       }
 

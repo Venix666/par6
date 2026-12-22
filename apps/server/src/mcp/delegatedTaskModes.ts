@@ -10,6 +10,7 @@ import {
   type RuntimeMode,
 } from "@t3tools/contracts";
 import { ACP_SESSION_MODE_OPTION_ID } from "@t3tools/provider-acp/server/sessionConfig";
+import { SLASH_COMMAND_PATTERN } from "@t3tools/shared/model";
 import * as Effect from "effect/Effect";
 
 /** How much a runtime mode allows, narrowest first. */
@@ -150,6 +151,8 @@ export const providerOptionDescriptors = (
 
 /** The task as its child receives it, with the role the caller asked for and any preamble. */
 export function taskPrompt(input: OrchestratorMcpDelegateTaskInput, preamble?: string): string {
+  // Providers run a native slash command only when the prompt starts with one.
+  if (SLASH_COMMAND_PATTERN.test(input.task.trimStart())) return input.task;
   return [
     ...(input.role === undefined || input.role === "general"
       ? []

@@ -61,6 +61,7 @@ const screenshot = await getImage({
         <a
           id="download-btn"
           href={RELEASES_URL}
+          data-linux-href={localizedHref(locale, "/download")}
           class="btn btn-primary btn-lg"
           data-label-mac={t.downloadForMac}
           data-label-win={t.downloadForWindows}
@@ -376,10 +377,6 @@ const screenshot = await getImage({
     if (platform.os === "mac") {
       return assets.find((a) => a.name.endsWith("-arm64.dmg"))?.browser_download_url ?? null;
     }
-    if (platform.os === "linux") {
-      const suffix = platform.arch === "arm64" ? "-arm64.AppImage" : "-x86_64.AppImage";
-      return assets.find((a) => a.name.endsWith(suffix))?.browser_download_url ?? null;
-    }
     return null;
   }
 
@@ -398,6 +395,14 @@ const screenshot = await getImage({
     if (platformLabel && label) label.textContent = platformLabel;
     if (platformLabel && ctaLabel) ctaLabel.textContent = platformLabel;
     if (kbd && platform.os !== "mac") kbd.textContent = "Ctrl ⏎";
+
+    // Linux browsers don't reliably identify the distro. Let users choose .deb or AppImage.
+    const downloadPage = platform.os === "linux" ? btn?.dataset.linuxHref : undefined;
+    if (downloadPage) {
+      if (btn) btn.href = downloadPage;
+      if (ctaBtn) ctaBtn.href = downloadPage;
+      return;
+    }
 
     try {
       const release = await fetchLatestRelease();
@@ -876,7 +881,7 @@ const screenshot = await getImage({
   .endorsement-track {
     width: max-content;
     display: flex;
-    animation: endorsementMarquee 76s linear infinite;
+    animation: endorsementMarquee 106s linear infinite;
     animation-play-state: var(--home-motion-state, paused);
     will-change: transform;
   }
@@ -889,7 +894,7 @@ const screenshot = await getImage({
 
   .endorsement-row.is-reverse .endorsement-track {
     animation-direction: reverse;
-    animation-duration: 84s;
+    animation-duration: 109s;
   }
 
   .endorsement-carousel:hover .endorsement-track,
@@ -1214,6 +1219,10 @@ const screenshot = await getImage({
     line-height: 1.55;
     letter-spacing: -0.005em;
   }
+  :global([data-platform="linux"]) .cta-actions .btn-ghost {
+    display: none;
+  }
+
   .cta-actions {
     display: flex; gap: 10px;
     justify-content: center; flex-wrap: wrap;

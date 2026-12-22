@@ -10,6 +10,7 @@ export const pl: Messages = {
       "Par3: płaszczyzna sterowania dla agentów kodujących, z Claude Code, Codex, OpenCode, Grok Build i Antigravity.",
     homeLabel: "Strona główna Par3",
     docs: "Dokumentacja",
+    webApp: "Wersja webowa",
     download: "Pobierz",
     githubLabel: "Par3 na GitHubie",
     language: "Język",
@@ -122,7 +123,8 @@ export const pl: Messages = {
     nightly: "Nightly",
     intelNote: "Masz Maca z Intelem? {link}.",
     intelLink: "Pobierz wersję x64",
-    armNote: "Masz ARM? Pobierz arm64: {deb} lub {appimage}.",
+    linuxNote:
+      "Aby korzystać z aktualizacji w aplikacji, zainstaluj pakiet .deb lub uruchom plik AppImage bezpośrednio. Rozpakowane kopie nie mogą się same aktualizować.",
     terminal: "Terminal",
     tryOnce: "Albo wypróbuj bez instalacji:",
     allBuilds: "Wszystkie wersje znajdziesz na: {link}",

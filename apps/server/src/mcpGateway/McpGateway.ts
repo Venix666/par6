@@ -98,8 +98,11 @@ const cut = (text: string, max: number) => (text.length > max ? `${text.slice(0,
 const describeCause = (cause: unknown) =>
   cause instanceof Error ? cause.message : typeof cause === "string" ? cause : String(cause);
 
-const isTimeout = (cause: unknown) =>
-  cause instanceof McpError && cause.code === ErrorCode.RequestTimeout;
+// McpError carries a plain number code, so compare against the enum's numeric values.
+const REQUEST_TIMEOUT: number = ErrorCode.RequestTimeout;
+const CONNECTION_CLOSED: number = ErrorCode.ConnectionClosed;
+
+const isTimeout = (cause: unknown) => cause instanceof McpError && cause.code === REQUEST_TIMEOUT;
 
 /**
  * A JSON-RPC error answer leaves the connection usable. Anything else, such as an HTTP error
@@ -107,8 +110,8 @@ const isTimeout = (cause: unknown) =>
  */
 const brokeConnection = (cause: unknown) =>
   !(cause instanceof McpError) ||
-  cause.code === ErrorCode.ConnectionClosed ||
-  cause.code === ErrorCode.RequestTimeout;
+  cause.code === CONNECTION_CLOSED ||
+  cause.code === REQUEST_TIMEOUT;
 
 /** Longest first, so a value that contains another is redacted whole. */
 const secretValuesOf = (server: McpGatewayServerConfig) =>
@@ -245,6 +248,9 @@ export const makeWithTransport = Effect.fn("McpGateway.makeWithTransport")(funct
 
   const readServers = settingsService.getSettings.pipe(
     Effect.map((settings) => settings.mcpServers),
+    Effect.tapError((cause) =>
+      Effect.logWarning("Could not read the MCP server settings", { cause }),
+    ),
     Effect.mapError(
       () =>
         new McpGatewayError({

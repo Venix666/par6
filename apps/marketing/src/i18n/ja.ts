@@ -9,6 +9,7 @@ export const ja: Messages = {
       "Par3：Claude Code、Codex、OpenCode、Grok Build、Antigravity に対応したコーディングエージェントのコントロールプレーン。",
     homeLabel: "Par3 ホーム",
     docs: "ドキュメント",
+    webApp: "Webアプリ",
     download: "ダウンロード",
     githubLabel: "GitHub の Par3",
     language: "言語",
@@ -121,7 +122,8 @@ export const ja: Messages = {
     nightly: "Nightly",
     intelNote: "Intel Mac をお使いですか？　{link}。",
     intelLink: "x64 版をダウンロード",
-    armNote: "ARM をお使いですか？　arm64 版の {deb} または {appimage} をダウンロード。",
+    linuxNote:
+      "アプリ内で更新するには、.deb をインストールするか、AppImage を直接実行してください。展開したコピーはアプリ内で更新できません。",
     terminal: "ターミナル",
     tryOnce: "インストールせずに試すなら：",
     allBuilds: "すべてのビルド：{link}",

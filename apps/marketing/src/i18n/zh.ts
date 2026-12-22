@@ -8,6 +8,7 @@ export const zh: Messages = {
       "Par3：面向编程智能体的控制中心，支持 Claude Code、Codex、OpenCode、Grok Build 和 Antigravity。",
     homeLabel: "Par3 首页",
     docs: "文档",
+    webApp: "网页版",
     download: "下载",
     githubLabel: "GitHub 上的 Par3",
     language: "语言",
@@ -114,7 +115,8 @@ export const zh: Messages = {
     nightly: "Nightly 版",
     intelNote: "使用 Intel 芯片的 Mac？{link}。",
     intelLink: "下载 x64 版本",
-    armNote: "ARM 架构？下载 arm64 版 {deb} 或 {appimage}。",
+    linuxNote:
+      "如需在应用内更新，请安装 .deb 软件包或直接运行 AppImage。解压后的副本无法自行更新。",
     terminal: "终端",
     tryOnce: "或者无需安装，直接试用一次：",
     allBuilds: "所有版本都在 {link}",

@@ -49,7 +49,7 @@ node apps/server/dist/bin.mjs
 Download a release from [GitHub Releases](https://github.com/Pho3niX90/par3/releases).
 
 - **Debian / Ubuntu**: `sudo apt install ./Par3-*.deb`. `.deb` self-updates with a password prompt.
-- **Linux AppImage**: `chmod +x ./Par3.AppImage && ./Par3.AppImage` (x86_64 and ARM64; use the exact filename you downloaded).
+- **Linux AppImage**: `chmod +x ./Par3.AppImage && ./Par3.AppImage` (x86_64 and ARM64; use the exact filename you downloaded). Extracted copies cannot update themselves. If you already extracted the app, point your shortcut to the original AppImage. On Ubuntu or Debian, you can also install the `.deb` and use its launcher.
 
 ### The `par3` command
 
@@ -59,7 +59,7 @@ The desktop app bundles `par3` and sets it up on first launch (manage anytime un
 
 ### Windows Subsystem for Linux
 
-Select a WSL distro in **Settings → Sharing & access** to run agents and projects inside WSL (install provider CLIs inside that distro). Par3 manages its own server runtime inside WSL automatically.
+Select a WSL distro in **Settings â†’ Sharing & access** to run agents and projects inside WSL (install provider CLIs inside that distro). Par3 manages its own server runtime inside WSL automatically. With **WSL only** on, the `par3` command installs inside that distro, where it uses the same server and data as the app.
 
 ## Mobile app
 

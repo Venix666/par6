@@ -10,10 +10,10 @@ import {
   specRoleSupported,
 } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
-import { msg } from "gt-react-native";
+import { mSource, msg } from "gt-react-native";
 import { useCallback } from "react";
 
-import { m, type MessageResolver } from "../i18n/messages";
+import type { MessageResolver } from "../i18n/messages";
 import { uuidv4 } from "../lib/uuid";
 import { useEnvironmentQuery } from "./query";
 import { serverEnvironment } from "./server";
@@ -28,7 +28,7 @@ export function isSpecRoleSupported(driver: string | null | undefined, role: Spe
 export function explainSpecRoleSupport(
   driver: string | null | undefined,
   role: SpecRole,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string | null {
   if (isSpecRoleSupported(driver, role)) return null;
   const provider = driver || resolve(msg("This provider"));

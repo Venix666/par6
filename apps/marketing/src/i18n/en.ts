@@ -8,6 +8,7 @@ export const en = {
       "Par3: the control plane for coding agents, with Claude Code, Codex, OpenCode, Grok Build and Antigravity.",
     homeLabel: "Par3 home",
     docs: "Docs",
+    webApp: "Web app",
     download: "Download",
     githubLabel: "Par3 on GitHub",
     language: "Language",
@@ -116,7 +117,8 @@ export const en = {
     nightly: "Nightly",
     intelNote: "On an Intel Mac? {link}.",
     intelLink: "Download the x64 build",
-    armNote: "On ARM? Download the arm64 {deb} or {appimage}.",
+    linuxNote:
+      "For in-app updates, install the .deb or run the AppImage directly. Extracted copies cannot update themselves.",
     terminal: "Terminal",
     tryOnce: "Or try it once without installing:",
     allBuilds: "All builds are on the {link}",

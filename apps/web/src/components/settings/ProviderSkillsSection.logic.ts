@@ -1,7 +1,7 @@
 import type { ServerProviderSkill } from "@t3tools/contracts";
-import { msg, type Msg } from "gt-react";
+import { mSource, msg, type Msg } from "gt-react";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 const SOURCE_LABELS: Readonly<Record<string, string | Msg>> = {
   user: msg({ context: "where a skill comes from" })`User`,
@@ -17,7 +17,7 @@ const SOURCE_LABELS: Readonly<Record<string, string | Msg>> = {
  */
 export function describeSkillSource(
   skill: Pick<ServerProviderSkill, "source" | "scope">,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string | null {
   const raw = skill.source ?? skill.scope;
   if (raw === undefined) return null;
@@ -28,7 +28,7 @@ export function describeSkillSource(
 /** Why the composer won't offer this skill under `$` or `/`, when it won't. */
 export function describeSkillAvailability(
   skill: Pick<ServerProviderSkill, "enabled" | "userInvocable">,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string | null {
   if (!skill.enabled) return resolve(msg("Disabled in provider settings"));
   if (skill.userInvocable === false) {
@@ -39,7 +39,7 @@ export function describeSkillAvailability(
 
 export function filterProviderSkills<
   T extends Pick<ServerProviderSkill, "name" | "displayName" | "source" | "scope">,
->(skills: ReadonlyArray<T>, query: string, resolve: MessageResolver = m): T[] {
+>(skills: ReadonlyArray<T>, query: string, resolve: MessageResolver = mSource): T[] {
   const normalized = query.trim().toLowerCase();
   if (normalized.length === 0) return [...skills];
   return skills.filter(

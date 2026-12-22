@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalTimers:off globalDate:off preferSchemaOverJson:off - Host-side benchmark process driver.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-timers, effecttsgo/global-date -- Host-side benchmark process driver.
 /**
  * Arm T: interactive `claude` in a pseudo-terminal, as a user runs it. The
  * clock starts when Enter is written after the prompt; a `Stop` hook marks

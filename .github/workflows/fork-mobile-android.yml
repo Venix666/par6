@@ -104,6 +104,18 @@ jobs:
         working-directory: apps/mobile
         run: vp exec expo prebuild --clean --platform android --no-install
 
+      # Gradle's plugin portal sometimes fails to serve a plugin to hosted runners. Resolving
+      # them first, with retries, keeps one bad response from failing the release. This stays
+      # ahead of the signing step, after which configuring needs the keystore variables.
+      - name: Resolve Gradle plugins
+        working-directory: apps/mobile/android
+        run: |
+          for attempt in 1 2 3 4; do
+            ./gradlew help --no-daemon && exit 0
+            [ "$attempt" = 4 ] || sleep $((attempt * 30))
+          done
+          exit 1
+
       # Expo signs release builds with the debug key; point them at the upload key.
       - name: Use the upload key for release builds
         env:

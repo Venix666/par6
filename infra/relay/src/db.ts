@@ -51,10 +51,10 @@ export const PlanetscaleDatabase = Effect.gen(function* () {
       ? yield* Planetscale.PostgresDatabase("RelayPostgresDatabase", {
           name: "t3coderelay",
           region: { slug: "us-west" },
-          clusterSize: "PS_320",
+          clusterSize: "PS_640",
           migrations: { dir: schema.out, table: "relay_migrations" },
           replicas: 2,
-        }).pipe(RemovalPolicy.retain())
+        }).pipe(RemovalPolicy.protect())
       : yield* Planetscale.PostgresDatabase.ref("RelayPostgresDatabase", {
           stage: "prod",
         });
@@ -112,7 +112,7 @@ export const RelayHyperdrive = Effect.gen(function* () {
     originConnectionLimit: Option.isSome(selfHosted)
       ? 20
       : relayDatabaseMode(stage) === "shared-database"
-        ? 80
+        ? 120
         : 40,
     // Alchemy resolves the local-dev origin on every deploy and throws for an
     // Access-protected origin unless one is given. Locally, reach the database through

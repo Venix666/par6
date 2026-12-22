@@ -29,7 +29,7 @@ import {
   pruneMissingImageReferences,
 } from "../../proposedPlan";
 import { imageContextReference } from "../../lib/composerContextRecords";
-import { formatInlineContextReference } from "../../lib/composerContextReferences";
+import { formatInlineContextReference } from "@t3tools/client-runtime/composer-editor/inline-context-references";
 import { prepareImageForAttachment } from "../../lib/imageCompression";
 import { useTurnItemDetail } from "../../state/queries";
 import { useEnvironmentScope } from "../../state/session";
