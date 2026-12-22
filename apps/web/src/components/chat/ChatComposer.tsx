@@ -678,6 +678,10 @@ export interface ChatComposerProps {
   toggleInteractionMode: () => void;
   handleRuntimeModeChange: (mode: RuntimeMode) => void;
   handleInteractionModeChange: (mode: ProviderInteractionMode) => void;
+  /** Per-thread computer use toggle when enabled in environment settings. */
+  computerUseAvailable: boolean;
+  computerUseEnabled: boolean;
+  onToggleComputerUse: () => void;
   /** The thread's or draft's sidekick; null when off. */
   sidekickModelSelection: ModelSelection | null;
   /** The destination environment accepts sidekick changes. */
@@ -853,6 +857,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     toggleInteractionMode,
     handleRuntimeModeChange,
     handleInteractionModeChange,
+    computerUseAvailable,
+    computerUseEnabled,
+    onToggleComputerUse,
     sidekickModelSelection,
     sidekickSupported,
     onSidekickChange,
@@ -3512,6 +3519,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           threadId: routeKind === "server" ? routeThreadRef.threadId : null,
           driver: selectedProviderEntry?.driverKind ?? null,
         }}
+        computerUseAvailable={computerUseAvailable}
+        computerUseEnabled={computerUseEnabled}
+        onToggleComputerUse={onToggleComputerUse}
         sidekickSupported={sidekickSupported}
         sidekickModelSelection={sidekickModelSelection}
         onSidekickChange={onSidekickChange}

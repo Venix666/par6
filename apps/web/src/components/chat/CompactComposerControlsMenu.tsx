@@ -20,6 +20,7 @@ export const CompactComposerControlsMenu = memo(function CompactComposerControls
   runtimeMode: RuntimeMode;
   runtimeModeOptions: ReadonlyArray<RuntimeModeOption>;
   showInteractionModeToggle: boolean;
+  computerUseMenuContent?: ReactNode;
   sidekickMenuContent?: ReactNode;
   showPermissions?: boolean;
   size?: "sm" | "xs";
@@ -90,6 +91,12 @@ export const CompactComposerControlsMenu = memo(function CompactComposerControls
             onRuntimeModeChange={props.onRuntimeModeChange}
           />
         )}
+        {props.computerUseMenuContent ? (
+          <>
+            <MenuDivider />
+            {props.computerUseMenuContent}
+          </>
+        ) : null}
         {props.sidekickMenuContent ? (
           <>
             <MenuDivider />

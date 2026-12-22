@@ -6585,6 +6585,10 @@
   "2f385da7651ca4b1": ["Autorisations : ", ["label"]],
   "f0d4573b2e03e2a7": "Autorisations",
   "6443f220f6574402": ["Aperçu de ", ["path"]],
+  "fe64fb630d67d76a": "Computer use approval request",
+  "89f63fe4c05c0d87": "Could not stop computer control",
+  "65c2fc71e4240be7": "Could not allow computer use",
+  "16e11ae231d2c02c": "Could not deny computer use",
   "32fc3d65c651252d": "Confirmer l’action",
   "ba27d9c3929e12cb": "Cette action nécessite votre confirmation.",
   "e74139c17fab1fa1": "Confirmer",
@@ -8927,6 +8931,7 @@
   "ee22957b5fbb641a": "Cette connexion ne peut pas rechercher dans les fichiers de l’hôte.",
   "41641060bcd240e1": ["La recherche est limitée à ", ["count"], " caractères."],
   "78d84dfb70888176": "La requête à l’environnement a échoué.",
+  "e92a4ae42f6c0292": "Could not change computer use",
   "aaef714545c093db": "Initialisation du dépôt",
   "19002185afc9bed1": "Publication du dépôt",
   "a77f3a8c8a54e566": "Préparation du fil de pull request",
@@ -9328,6 +9333,9 @@
   "cd358c393d027b01": "Aucun skill trouvé. Essayez / pour parcourir les commandes du fournisseur.",
   "9b58ae686ab3c847": "Aucun fichier ni dossier correspondant.",
   "c073826b4a985c97": "Aucune commande correspondante.",
+  "4468f44ca45cdc27": "Computer use is on for this thread. Click to turn off.",
+  "7ccfe5287392d075": "Computer use is off for this thread. Click to turn on.",
+  "8d757b2238cbea21": "Computer use",
   "4d6e99a8f2d89906": "Ouvrir les paramètres des fournisseurs",
   "4a2910e1cc245da8": "Aucun fournisseur disponible",
   "bfe31dadc9126bc6": "L’API Presse-papiers n’est pas disponible pour copier l’ID du fil de feedback Codex.",
@@ -15808,6 +15816,22 @@
   "c4e68ca143d1cb28": "Changer de compte",
   "d356add77d113720": "Déconnecter",
   "ad6392ce4488c5dc": "Utiliser la CLI existante",
+  "9bc9827a8f429072": "This environment does not support host computer control.",
+  "7cde68921d39ca28": "Allow agents to see the screen and control mouse, keyboard, and apps. Control also requires turning it on per thread, and agents must ask for your approval before first control and each new app.",
+  "12758e3c29d6790c": "Allow delegated child threads and sidekicks to use computer control. They remain denied unless explicitly enabled here.",
+  "fa70d1efe4930697": "Allow sidekicks to use computer control",
+  "621021b6869e6327": "Reset emergency stop shortcut to default",
+  "1ee1ec5c6f9c79b9": "Emergency stop shortcut",
+  "dce5f7209e944955": "Computer use is not available on this host",
+  "4e02b2e51c7b4230": [
+    "Global shortcut to immediately stop agent computer control. Default:",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
   "9cadf972da80c2d7": ["Révoquer ", ["name"], " ?"],
   "495adccdce09ec07": "Impossible de révoquer l’appareil",
   "485d8d60c22f0aaa": [
@@ -20555,6 +20579,9 @@
   "6acc981c55b72099": "autoriser simulateur émulateur ios android piloter outils sessions",
   "d619bbb1d51bb16b": "Utiliser les appareils",
   "3b5beae9541e613b": "hub d’appareils simulateur émulateur ios android installer démarrer version",
+  "458152eb7b4e54f2": "screen mouse keyboard desktop automation control apps host computer",
+  "db5ae87ac1e7b91f": "delegated child threads subagent sidekick computer use control",
+  "d852d1c5b00d5bec": "kill switch hotkey stop shortcut computer use escape",
   "1b2f5a8deec6762f": "prise en charge simulateur xcode android studio sdk avd runtime",
   "57f4ae0cbcf14d19": "Profils du navigateur",
   "dde823a184dc8596": "Profil de navigateur par défaut",
@@ -21296,6 +21323,19 @@
   "8d802467f2a7f93b": "Afficher l’utilisation des agents ?",
   "d0eb90f0a42166b7": "Ne pas autoriser",
   "c23c1f8ee3808edb": "Autoriser",
+  "c57937496ff7b39a": "Agent is controlling your computer",
+  "bb54549f70c0fa56": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ·",
+    " ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "bdce0ad68690fdc1": "Lit son historique de sessions, ainsi que sa connexion pour rattacher les limites à votre compte et demander à Anthropic vos crédits de réinitialisation.",
   "693a46777fff9c2c": "Lit sa base de données d’utilisation, ainsi que sa clé Go pour demander à OpenCode vos limites Go.",
   "642b2fc0473884a4": "Lit son historique de conversations, ainsi que sa connexion pour demander à Google vos limites.",
@@ -21868,6 +21908,9 @@
   "44d2da5f43eb82da": "Retour à la liste des exécutions",
   "653d4c0672c71cf7": "Annuler l’exécution",
   "d7d74ac6a9f96f6a": "Arrêter",
+  "db0a1dbcce6858e3": "First control",
+  "1de4c7cc84a53fc5": "New app",
+  "3ab359e4c14722c3": "Sensitive action",
   "3ef72248aecef948": ["a duré ", ["duration"]],
   "4de86ef104523c56": [["duration"], " jusqu’ici"],
   "21e5f768537773a1": "Ce que l’exécution a touché",

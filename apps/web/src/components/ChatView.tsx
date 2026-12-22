@@ -669,6 +669,12 @@ export default function ChatView(props: ChatViewProps) {
     reportFailure: false,
   });
   const canSetSidekick = useAtomValue(threadEnvironment.setSidekick.permissionAtom(environmentId));
+  const setThreadComputerUse = useOrchestrationCommand(threadEnvironment.setComputerUse, {
+    reportFailure: false,
+  });
+  const canSetComputerUse = useAtomValue(
+    threadEnvironment.setComputerUse.permissionAtom(environmentId),
+  );
   const startThreadTurn = useOrchestrationCommand(threadEnvironment.startTurn, {
     reportFailure: false,
   });
@@ -3763,6 +3769,29 @@ export default function ChatView(props: ChatViewProps) {
     scheduleComposerFocusStable();
   };
   const handleSidekickChangeStable = useStableCallback(handleSidekickChange);
+  const computerUseAvailable =
+    attachmentEnvironmentConfig?.settings.enableComputerUse === true &&
+    isServerThread &&
+    activeThreadId !== null &&
+    canSetComputerUse;
+  const computerUseEnabled = isServerThread && activeThreadShell?.computerUseEnabled === true;
+  const handleToggleComputerUse = () => {
+    if (!isServerThread || activeThreadId === null) return;
+    void setThreadComputerUse({
+      environmentId,
+      input: { threadId: activeThreadId, enabled: !computerUseEnabled },
+    }).then((result) => {
+      if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
+      const error = squashAtomCommandFailure(result);
+      toastManager.add({
+        type: "error",
+        title: gt`Could not change computer use`,
+        description: error instanceof Error ? error.message : gt`The environment request failed.`,
+      });
+    });
+    scheduleComposerFocusStable();
+  };
+  const handleToggleComputerUseStable = useStableCallback(handleToggleComputerUse);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- listens on the sidekick shortcut bus while this thread is mounted
   useEffect(
     () =>
@@ -4834,6 +4863,9 @@ export default function ChatView(props: ChatViewProps) {
                                 toggleInteractionMode={toggleInteractionModeStable}
                                 handleRuntimeModeChange={handleRuntimeModeChangeStable}
                                 handleInteractionModeChange={handleInteractionModeChangeStable}
+                                computerUseAvailable={computerUseAvailable}
+                                computerUseEnabled={computerUseEnabled}
+                                onToggleComputerUse={handleToggleComputerUseStable}
                                 sidekickModelSelection={sidekickModelSelection}
                                 sidekickSupported={sidekickSupported}
                                 onSidekickChange={handleSidekickChangeStable}

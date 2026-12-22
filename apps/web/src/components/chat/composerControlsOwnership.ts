@@ -10,6 +10,8 @@ export function resolveComposerControlsOwnership(input: {
   readonly collapsed: boolean;
   /** How many trailing blocks the width measurement moved into the overflow menu. */
   readonly measuredHiddenBlockCount: number;
+  /** Per-thread computer use toggle when enabled for the environment. */
+  readonly hasComputerUse?: boolean;
   /** Par3's sidekick control, the last block, so it overflows first. */
   readonly hasSidekick?: boolean;
 }) {
@@ -21,6 +23,7 @@ export function resolveComposerControlsOwnership(input: {
   const showModeBlock = accessDisplay !== "hidden" || input.planModeUiEnabled;
   const blockIds = [
     ...(showModeBlock ? ["mode" as const] : []),
+    ...(input.hasComputerUse ? ["computer-use" as const] : []),
     ...(input.hasSidekick ? ["sidekick" as const] : []),
   ];
   const hiddenBlockIds = blockIds.slice(
@@ -37,6 +40,7 @@ export function resolveComposerControlsOwnership(input: {
     hiddenBlockCount: hiddenBlockIds.length,
     hiddenBlockIds,
     modeHidden,
+    computerUseHidden: hiddenBlockIds.includes("computer-use"),
     sidekickHidden: hiddenBlockIds.includes("sidekick"),
     overflowShowsPermissions,
     /** Without a visible chip or an overflow menu holding it, the model picker answers composer.mode. */

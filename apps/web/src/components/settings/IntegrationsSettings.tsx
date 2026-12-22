@@ -116,6 +116,7 @@ import {
 } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 import { JiraSettings } from "./JiraSettings";
+import { ComputerUseSettings } from "./ComputerUseSettings";
 import { McpServersSettings } from "./McpServersSettings";
 import { AdvancedSettings } from "./AdvancedSettings";
 import { commitNumberFieldOnEnter } from "./commitNumberFieldOnEnter";
@@ -1743,6 +1744,7 @@ export function DevicesSettingsPanel() {
   return (
     <SettingsPageContainer>
       <DeviceIntegrationSettings />
+      <ComputerUseSettings />
     </SettingsPageContainer>
   );
 }

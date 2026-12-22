@@ -1393,6 +1393,27 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("device hub simulator emulator ios android install start version")],
   },
   {
+    id: "computer-use",
+    title: msg("Computer use"),
+    to: "/settings/devices",
+    scope: "environment-defaults",
+    searchTerms: [msg("screen mouse keyboard desktop automation control apps host computer")],
+  },
+  {
+    id: "computer-use-sidekick",
+    title: msg("Allow sidekicks to use computer control"),
+    to: "/settings/devices",
+    scope: "environment-defaults",
+    searchTerms: [msg("delegated child threads subagent sidekick computer use control")],
+  },
+  {
+    id: "computer-use-emergency-stop",
+    title: msg("Emergency stop shortcut"),
+    to: "/settings/devices",
+    scope: "environment-defaults",
+    searchTerms: [msg("kill switch hotkey stop shortcut computer use escape")],
+  },
+  {
     id: "device-platform-support",
     title: msg("Local simulators"),
     to: "/settings/devices",
