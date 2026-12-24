@@ -1,6 +1,9 @@
 import {
   CommandId,
   MessageId,
+  type ModelSelection,
+  type OrchestrationV2AppThread,
+  sameModelSelection,
   type OrchestrationV2Command,
   type ServerProviderUsageLimits,
 } from "@t3tools/contracts";
@@ -13,6 +16,41 @@ export const hasAvailableCapacity = (limits: ServerProviderUsageLimits) =>
   limits.windows.every((window) => window.usedPercent < 100);
 
 export const MAX_OVERDUE_ARM_MS = 24 * 60 * 60 * 1000;
+
+export const SIDEKICK_FALLBACK_NOTE =
+  "Par3 continues this task in the same thread on the next picked model that has usage left, and reports again. Wait for that result before redoing the work; if none arrives, no model was available.";
+
+/** Delegated threads that run the parent's sidekick or a model of the sidekick chain. */
+export const isSidekickModel = (
+  chain: ReadonlyArray<ModelSelection>,
+  parent: Pick<OrchestrationV2AppThread, "sidekickModelSelection">,
+  model: ModelSelection,
+) =>
+  chain.some((entry) => sameModelSelection(entry, model)) ||
+  (parent.sidekickModelSelection != null &&
+    sameModelSelection(parent.sidekickModelSelection, model));
+
+export function sidekickFallbackCommand(
+  thread: ProjectionStore.ProjectionLimitRecoveryCandidate,
+  previous: ModelSelection,
+  modelSelection: ModelSelection,
+): OrchestrationV2Command | null {
+  if (!thread.latestRunId) return null;
+  const id = `sidekick-fallback:${thread.latestRunId}`;
+  return {
+    type: "message.dispatch",
+    commandId: CommandId.make(id),
+    messageId: MessageId.make(id),
+    threadId: thread.id,
+    sidekickFallbackOfRunId: thread.latestRunId,
+    modelSelection,
+    text: `${previous.model} reached its usage limit, so ${modelSelection.model} took over. Continue this task where it left off. Preserve completed work and check existing results before repeating actions.`,
+    attachments: [],
+    dispatchMode: { type: "start_immediately" },
+    createdBy: "agent",
+    creationSource: "server",
+  };
+}
 
 export function limitRecoveryCommand(
   thread: ProjectionStore.ProjectionLimitRecoveryCandidate,

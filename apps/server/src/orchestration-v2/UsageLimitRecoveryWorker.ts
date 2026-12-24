@@ -2,7 +2,15 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
-import type { OrchestrationV2DomainEvent } from "@t3tools/contracts";
+import {
+  CommandId,
+  nextSidekickInChain,
+  type OrchestrationV2DomainEvent,
+  type ServerProvider,
+  type ServerSettings as ServerSettingsValue,
+} from "@t3tools/contracts";
+import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+import { firstUsableModel, sidekickFallbackModels } from "@t3tools/shared/usageLimits";
 import * as DueHint from "../scheduling/DueHint.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
 import { forkParked } from "../serverActivation.ts";
@@ -12,7 +20,12 @@ import * as Orchestrator from "./Orchestrator.ts";
 import * as ThreadManagement from "./ThreadManagementService.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import { routineSpan } from "@t3tools/shared/observability";
-import { hasAvailableCapacity, limitRecoveryCommand } from "./usageLimitRecovery.ts";
+import {
+  hasAvailableCapacity,
+  isSidekickModel,
+  limitRecoveryCommand,
+  sidekickFallbackCommand,
+} from "./usageLimitRecovery.ts";
 
 // Events that can make a thread a candidate or change its command; streaming items cannot.
 const affectsLimitRecovery = (event: OrchestrationV2DomainEvent) =>
@@ -36,19 +49,67 @@ const makeSweep = Effect.gen(function* () {
     ),
   );
   yield* forkParked(Stream.runForEach(settings.streamChanges, () => due.invalidate));
+  // Moves a sidekick that stopped on a usage limit to the next model the user picked.
+  const fallBack = Effect.fn("UsageLimitRecoveryWorker.sidekickFallback")(function* (
+    candidate: ProjectionStore.ProjectionLimitRecoveryCandidate,
+    preferences: ServerSettingsValue,
+    snapshots: ReadonlyArray<ServerProvider>,
+    nowMs: number,
+  ) {
+    if (candidate.pendingRuntimeRequest !== null || candidate.archivedAt !== null) return false;
+    const child = yield* threads.getThreadShell(candidate.id);
+    const parentId = child?.lineage.parentThreadId;
+    if (child?.lineage.relationshipToParent !== "subagent" || parentId == null) return false;
+    const project = resolveProjectSettings(preferences, child.projectId).settings;
+    const parent = yield* threads.getThreadShell(parentId);
+    if (parent === null || !isSidekickModel(project.sidekickChain, parent, child.modelSelection))
+      return false;
+    const next = firstUsableModel({
+      models: sidekickFallbackModels({
+        chain: project.sidekickChain,
+        fallback: project.fallbackModelSelection,
+        current: child.modelSelection,
+      }),
+      providers: snapshots,
+      now: nowMs,
+      settings: preferences,
+      projectId: child.projectId,
+    });
+    if (next === null) return false;
+    const command = sidekickFallbackCommand(candidate, child.modelSelection, next);
+    if (command === null) return false;
+    // Its own sidekick moves down the chain with it, so it never becomes its own sidekick.
+    if (child.sidekickModelSelection != null) {
+      yield* threads
+        .dispatch({
+          type: "thread.sidekick.set",
+          commandId: CommandId.make(`sidekick-fallback-chain:${candidate.latestRunId}`),
+          threadId: candidate.id,
+          sidekickModelSelection: nextSidekickInChain(project.sidekickChain, next),
+        })
+        .pipe(Effect.ignore({ log: true }));
+    }
+    yield* threads.dispatch(command);
+    return true;
+  });
   let lastCapacity = "";
   return Effect.fn("UsageLimitRecoveryWorker.sweep", { attributes: routineSpan })(function* () {
     const now = yield* DateTime.now;
     const nowMs = DateTime.toEpochMillis(now);
-    const availableLimits = new Map(
-      yield* Effect.forEach(yield* providers.listInstances, (instance) =>
-        instance.snapshot.getSnapshot.pipe(
-          Effect.map(
-            (snapshot) =>
-              [instance.instanceId, instance.enabled ? snapshot.usageLimits : undefined] as const,
-          ),
-        ),
+    const snapshots = yield* Effect.forEach(yield* providers.listInstances, (instance) =>
+      instance.snapshot.getSnapshot.pipe(
+        Effect.map((snapshot) => ({
+          ...snapshot,
+          instanceId: instance.instanceId,
+          enabled: instance.enabled,
+        })),
       ),
+    );
+    const availableLimits = new Map(
+      snapshots.map((snapshot) => [
+        snapshot.instanceId,
+        snapshot.enabled ? snapshot.usageLimits : undefined,
+      ]),
     );
     // Capacity coming back reaches this worker as a provider snapshot, not a domain event.
     const availableProviderInstanceIds = [...availableLimits]
@@ -67,9 +128,23 @@ const makeSweep = Effect.gen(function* () {
       autoResume: preferences.autoResumeLimitedThreads,
       snooze: preferences.snoozeLimitedThreads,
       availableProviderInstanceIds,
+      sidekickFallbacks: true,
     });
     let acted = false;
     for (const thread of candidates) {
+      if (
+        yield* fallBack(thread, preferences, snapshots, nowMs).pipe(
+          Effect.catchCause((cause) =>
+            Effect.logWarning("orchestration-v2.sidekick-fallback.failed", {
+              threadId: thread.id,
+              cause,
+            }).pipe(Effect.as(false)),
+          ),
+        )
+      ) {
+        acted = true;
+        continue;
+      }
       const command = limitRecoveryCommand(
         thread,
         preferences.autoResumeLimitedThreads,

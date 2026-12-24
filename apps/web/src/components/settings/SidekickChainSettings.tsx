@@ -57,7 +57,7 @@ export function SidekickChainSettings() {
         settingKeys={["sidekickChain"]}
         mixed={mixed}
         {...searchableSetting("sidekick-chain")}
-        description={gt`Models a sidekick passes work down to, most capable first. A task that runs on a thread's sidekick gets the next model here as its own sidekick, so chains continue without setting each delegated thread by hand. The chain ends at its last model.`}
+        description={gt`Models a sidekick passes work down to, most capable first. A task that runs on a thread's sidekick gets the next model here as its own sidekick, so chains continue without setting each delegated thread by hand. The chain ends at its last model. A sidekick that hits a usage limit continues on the next model here, then on the fallback model.`}
         resetAction={
           chain.length > 0 || mixed ? (
             <SettingResetButton ariaLabel={gt`Clear the sidekick chain`} onClick={() => save([])} />

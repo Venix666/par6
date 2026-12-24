@@ -3917,6 +3917,8 @@ export const OrchestrationV2Command = Schema.Union([
     type: Schema.Literal("message.dispatch"),
     scheduledTaskFallback: Schema.optional(ModelSelection),
     scheduledTaskFallbackOfRunId: Schema.optional(RunId),
+    /** Continues a sidekick run that stopped on a usage limit, on the next picked model. */
+    sidekickFallbackOfRunId: Schema.optional(RunId),
     notification: Schema.optional(OrchestrationV2Notification),
     /** Sends this pending guest message; the server uses the guest's text, not `text`. */
     guestMessageId: Schema.optional(GuestMessageId),
