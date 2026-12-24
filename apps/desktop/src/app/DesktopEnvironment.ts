@@ -109,13 +109,15 @@ export function resolveDesktopAppBranding(input: {
   readonly isDevelopment: boolean;
   readonly appVersion: string;
   readonly isPortable?: boolean;
+  readonly portableBuild?: string | undefined;
 }): DesktopAppBranding {
   const stageLabel = resolveDesktopAppStageLabel(input);
   const baseName = input.isPortable ? "Par6" : APP_BASE_NAME;
   return {
     baseName,
     stageLabel,
-    displayName: `${baseName} (${stageLabel})`,
+    // The window title comes from this in both the shell and the web app.
+    displayName: `${baseName} (${input.portableBuild ? `build ${input.portableBuild}` : stageLabel})`,
   };
 }
 
@@ -176,14 +178,14 @@ const make = Effect.fn("desktop.environment.make")(function* (
     input.isPackaged && input.platform === "win32"
       ? path.join(input.resourcesPath, "server.asar")
       : appRoot;
+  const portableBuild = config.portable ? Option.getOrUndefined(config.portableBuild) : undefined;
   const branding = resolveDesktopAppBranding({
     isDevelopment,
     appVersion: input.appVersion,
     isPortable: config.portable,
+    portableBuild,
   });
-  const portableBuild = config.portable ? Option.getOrUndefined(config.portableBuild) : undefined;
-  const displayName =
-    portableBuild === undefined ? branding.displayName : `Par6 (build ${portableBuild})`;
+  const displayName = branding.displayName;
   const stateDir = resolveDesktopStateDir({
     baseDir,
     isDevelopment,

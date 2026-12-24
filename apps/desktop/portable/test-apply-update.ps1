@@ -5,7 +5,8 @@ $root = Join-Path ([IO.Path]::GetTempPath()) "par6 swap test $PID"
 $target = Join-Path $root 'Par6'
 $source = Join-Path $root 'new'
 $script = Join-Path $PSScriptRoot 'apply-update.ps1'
-$shell = (Get-Process -Id $PID).Path
+# People run the script with Windows PowerShell, which differs from the pwsh that runs this check.
+$shell = if ($env:OS -eq 'Windows_NT') { 'powershell.exe' } else { (Get-Process -Id $PID).Path }
 
 function New-Build([string]$directory, [string]$marker) {
   New-Item -ItemType Directory -Force (Join-Path $directory 'resources') | Out-Null
@@ -33,6 +34,13 @@ try {
 
   Assert ((Run '-Rollback') -eq 0) 'rollback exits 0'
   Assert ((Marker) -eq 'old') 'previous build restored'
+
+  # By hand: the copy inside the new build, with no -Source.
+  Copy-Item -LiteralPath $script (Join-Path $source 'apply-update.ps1') -Force
+  & $shell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $source 'apply-update.ps1') -Target $target -WaitSeconds 5 | Out-Host
+  Assert ($LASTEXITCODE -eq 0) 'update without -Source exits 0'
+  Assert ((Marker) -eq 'new') 'update without -Source installs its own folder'
+  Assert ((Run '-Rollback') -eq 0) 'rollback after it exits 0'
 
   Remove-Item (Join-Path $source 'Par6.exe')
   Assert ((Run '-Source', $source) -ne 0) 'incomplete build is refused'
