@@ -76,6 +76,10 @@ const PAGE_PROJECT_KEYS: Record<SettingsPage, readonly ProjectScopedServerSettin
     "enableAgentBrowserAccess",
     "sidebarAutoSettleOnMerge",
     "sidebarAutoSettleAfterDays",
+    "sidekickGoalBriefs",
+    "sidekickShareRequest",
+    "sidekickReuse",
+    "sidekickFlagAssumptions",
   ],
   "source-control": ["defaultAutoPull", "removeAgentCreditsOnMerge"],
   worktrees: [
@@ -444,6 +448,52 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                     value={uniform("enableAgentBrowserAccess")}
                     disabled={disabledFor("enableAgentBrowserAccess")}
                     onValueChange={(value) => write({ enableAgentBrowserAccess: value })}
+                  />
+                </SettingsSection>
+                <SettingsSection title={gt`Sidekick delegation`}>
+                  <SettingsSwitchRow
+                    icon="arrow.right.circle"
+                    label={gt`Early, goal-based briefs`}
+                    subtitle={managedSubtitle(
+                      "sidekickGoalBriefs",
+                      gt`The lead delegates sooner, describes the goal instead of writing the code, and sends fixes back.`,
+                    )}
+                    value={uniform("sidekickGoalBriefs")}
+                    disabled={disabledFor("sidekickGoalBriefs")}
+                    onValueChange={(value) => write({ sidekickGoalBriefs: value })}
+                  />
+                  <SettingsSwitchRow
+                    icon="text.bubble"
+                    label={gt`Share your request with the sidekick`}
+                    subtitle={managedSubtitle(
+                      "sidekickShareRequest",
+                      gt`Adds your latest message, word for word, to the brief. This sends it to the sidekick's provider.`,
+                    )}
+                    value={uniform("sidekickShareRequest")}
+                    disabled={disabledFor("sidekickShareRequest")}
+                    onValueChange={(value) => write({ sidekickShareRequest: value })}
+                  />
+                  <SettingsSwitchRow
+                    icon="arrow.triangle.2.circlepath"
+                    label={gt`Reuse the sidekick`}
+                    subtitle={managedSubtitle(
+                      "sidekickReuse",
+                      gt`Related work continues the same sidekick task, so it does not explore again.`,
+                    )}
+                    value={uniform("sidekickReuse")}
+                    disabled={disabledFor("sidekickReuse")}
+                    onValueChange={(value) => write({ sidekickReuse: value })}
+                  />
+                  <SettingsSwitchRow
+                    icon="exclamationmark.circle"
+                    label={gt`Flag decisions and unchecked work`}
+                    subtitle={managedSubtitle(
+                      "sidekickFlagAssumptions",
+                      gt`Sidekick reports list the decisions it made and what it could not verify.`,
+                    )}
+                    value={uniform("sidekickFlagAssumptions")}
+                    disabled={disabledFor("sidekickFlagAssumptions")}
+                    onValueChange={(value) => write({ sidekickFlagAssumptions: value })}
                   />
                 </SettingsSection>
                 <AutoSettleSettingsRows write={write} pending={pendingWrites > 0} />

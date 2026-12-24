@@ -161,3 +161,15 @@ export function taskPrompt(input: OrchestratorMcpDelegateTaskInput, preamble?: s
     input.task,
   ].join("\n\n");
 }
+
+const USER_REQUEST_LIMIT = 4_000;
+
+/** Adds the user's own words to a sidekick brief, so intent survives the lead's rewrite. */
+export function withUserRequest(prompt: string, request: string | null): string {
+  const text = request?.trim() ?? "";
+  // A native slash command must stay the whole prompt.
+  if (text === "" || SLASH_COMMAND_PATTERN.test(prompt.trimStart())) return prompt;
+  const quoted =
+    text.length > USER_REQUEST_LIMIT ? `${text.slice(0, USER_REQUEST_LIMIT)}\n[cut]` : text;
+  return `${prompt}\n\nThe user's latest message to the lead, word for word. Use it to understand intent; the brief above sets your scope.\n<original_request>\n${quoted}\n</original_request>`;
+}

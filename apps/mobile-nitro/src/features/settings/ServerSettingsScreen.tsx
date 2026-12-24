@@ -79,6 +79,10 @@ const PAGE_PROJECT_KEYS: Record<ServerSettingsPage, readonly ProjectScopedServer
     "enableAgentBrowserAccess",
     "sidebarAutoSettleOnMerge",
     "sidebarAutoSettleAfterDays",
+    "sidekickGoalBriefs",
+    "sidekickShareRequest",
+    "sidekickReuse",
+    "sidekickFlagAssumptions",
   ],
   "source-control": ["defaultAutoPull", "removeAgentCreditsOnMerge"],
   worktrees: [
@@ -741,6 +745,40 @@ export function ServerSettingsScreen() {
                 "enableAgentBrowserAccess",
                 m(msg("Agent browser access")),
                 m(msg("Allow agents to use the in-app preview browser.")),
+              )}
+            </GroupedSection>
+            <GroupedSection title={m(msg("Sidekick delegation"))}>
+              {toggle(
+                "sidekickGoalBriefs",
+                m(msg("Early, goal-based briefs")),
+                m(
+                  msg(
+                    "The lead delegates sooner, describes the goal instead of writing the code, and sends fixes back.",
+                  ),
+                ),
+              )}
+              {toggle(
+                "sidekickShareRequest",
+                m(msg("Share your request with the sidekick")),
+                m(
+                  msg(
+                    "Adds your latest message, word for word, to the brief. This sends it to the sidekick's provider.",
+                  ),
+                ),
+              )}
+              {toggle(
+                "sidekickReuse",
+                m(msg("Reuse the sidekick")),
+                m(
+                  msg(
+                    "Related work continues the same sidekick task, so it does not explore again.",
+                  ),
+                ),
+              )}
+              {toggle(
+                "sidekickFlagAssumptions",
+                m(msg("Flag decisions and unchecked work")),
+                m(msg("Sidekick reports list the decisions it made and what it could not verify.")),
               )}
             </GroupedSection>
             {!projectSelected && autoSettleRef !== null ? (

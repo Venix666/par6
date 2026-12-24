@@ -1655,6 +1655,14 @@ const SETTINGS_SEARCH_ITEMS = [
     scope: "project-defaults",
   },
   {
+    id: "sidekick-delegation",
+    title: msg("Sidekick delegation"),
+    to: "/settings/projects",
+    searchTerms: [msg("sidekick delegate brief request reuse report decisions verify")],
+    environmentOnly: true,
+    scope: "project-defaults",
+  },
+  {
     id: "sidekick-limits",
     title: msg("Sidekick limits"),
     to: "/settings/projects",
