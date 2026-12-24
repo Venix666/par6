@@ -20959,6 +20959,13 @@
   "c23c1f8ee3808edb": "Allow",
   "c57937496ff7b39a": "Agent is controlling your computer",
   "47b7f015bdd220f4": "All apps allowed",
+  "e3e2e1b2698a5b77": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " is not working. Use Stop."
+  ],
   "bb54549f70c0fa56": [
     {
       "i": 1,
@@ -24848,5 +24855,20 @@
       "i": 3,
       "v": "v"
     }
-  ]
+  ],
+  "6ed4230b6496ea81": "Tool call limit per sidekick task",
+  "e14797788503d876": "Turn off the tool call limit",
+  "986d122ef5558c2e": "Spend limit per sidekick in US dollars",
+  "facbeb2c60c630b8": "Turn off the spend limit",
+  "586c42f8b234b03e": "Maximum sidekick depth",
+  "95d8b80efcd8de94": "Turn off the depth limit",
+  "657f62d7b585a446": "Maximum delegated tasks running at once per thread",
+  "f6045b90d8fcf9ea": "Turn off the running limit",
+  "00da578d877427c2": "Sidekick limits",
+  "1c90cd5e00a2eb80": "A sidekick task that reaches a tool call or spend limit is stopped, and the thread that delegated it is told why. Depth and running limits refuse new delegations. 0 means no limit. Spend is an estimate and is unknown for some providers.",
+  "2797f6f8c57b5a46": "sidekick limit cap budget spend cost steps tool calls runaway",
+  "eac5a7ecccae659b": ["No activity since ", ["time"]],
+  "cfed2a9a4d249a68": ["Retry subagent ", ["threadTitle"]],
+  "05586ecec358d8b9": "Could not retry subagent",
+  "1f6ef48c243d7dcf": "Retry subagent"
 }

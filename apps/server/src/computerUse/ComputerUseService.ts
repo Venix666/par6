@@ -87,6 +87,67 @@ const MESSAGING_EXECUTABLES: ReadonlySet<string> = new Set([
   "hxmail.exe",
 ]);
 
+const TERMINAL_EXECUTABLES: ReadonlySet<string> = new Set([
+  "alacritty.exe",
+  "bash.exe",
+  "cmd.exe",
+  "conhost.exe",
+  "mintty.exe",
+  "openconsole.exe",
+  "powershell.exe",
+  "pwsh.exe",
+  "wezterm-gui.exe",
+  "windowsterminal.exe",
+  "wsl.exe",
+  "wt.exe",
+]);
+
+/** Programs whose job is to run other code. */
+const SCRIPT_HOST_EXECUTABLES: ReadonlySet<string> = new Set([
+  "cscript.exe",
+  "forfiles.exe",
+  "installutil.exe",
+  "msbuild.exe",
+  "mshta.exe",
+  "msiexec.exe",
+  "node.exe",
+  "python.exe",
+  "pythonw.exe",
+  "reg.exe",
+  "regedit.exe",
+  "regsvr32.exe",
+  "runas.exe",
+  "rundll32.exe",
+  "schtasks.exe",
+  "wmic.exe",
+  "wscript.exe",
+]);
+
+const BROWSER_EXECUTABLES: ReadonlySet<string> = new Set([
+  "arc.exe",
+  "brave.exe",
+  "chrome.exe",
+  "firefox.exe",
+  "msedge.exe",
+  "opera.exe",
+  "vivaldi.exe",
+  "zen.exe",
+]);
+
+// Browsers only expose the tab title, so this cannot catch every mail or chat page.
+const WEB_MESSAGING_TITLE =
+  /\b(gmail|outlook|proton ?mail|yahoo mail|zoho mail|fastmail|icloud mail|roundcube|whatsapp|slack|discord|messenger|telegram|microsoft teams)\b/i;
+
+/** Why launching this needs a one-off confirmation, or undefined when it does not. */
+function riskyLaunchReason(app: string, args: ReadonlyArray<string>): string | undefined {
+  const exe = normalizeAppExecutable(app);
+  const runsCode =
+    !exe.endsWith(".exe") || TERMINAL_EXECUTABLES.has(exe) || SCRIPT_HOST_EXECUTABLES.has(exe);
+  if (!runsCode && args.length === 0) return undefined;
+  const command = [app, ...args.map((arg) => JSON.stringify(arg))].join(" ");
+  return `Launch ${command}. This can run commands on your computer.`;
+}
+
 // Keys that move to another window on purpose, after which the old target no longer applies.
 function switchesWindow(keys: ReadonlyArray<string>): boolean {
   const names = keys.map((key) => key.trim().toLowerCase());
@@ -133,6 +194,7 @@ interface InternalState {
   /** Executable each thread last opened, focused or clicked; keyboard input must go there. */
   readonly targetAppByThread: ReadonlyMap<ThreadId, string>;
   readonly pendingApprovals: ReadonlyMap<string, PendingApprovalEntry>;
+  readonly hotkeyUnavailable: boolean;
   readonly lastEmergencyStopAt: IsoDateTime | null;
   readonly lastEmergencyStopReason: string | null;
   readonly stopEpoch: number;
@@ -147,6 +209,7 @@ const INITIAL_STATE: InternalState = {
   lastTransformByThread: new Map(),
   targetAppByThread: new Map(),
   pendingApprovals: new Map(),
+  hotkeyUnavailable: false,
   lastEmergencyStopAt: null,
   lastEmergencyStopReason: null,
   stopEpoch: 0,
@@ -166,6 +229,7 @@ function detectSensitiveActionReason(input: {
   readonly explicitReason?: string | undefined;
   readonly window?: ComputerUseWindow | null | undefined;
   readonly keys?: ReadonlyArray<string> | undefined;
+  readonly text?: string | undefined;
 }): string | null {
   if (input.explicitReason && input.explicitReason.trim().length > 0) {
     return input.explicitReason.trim();
@@ -179,11 +243,22 @@ function detectSensitiveActionReason(input: {
   const win = input.window;
   if (!win) return null;
   const exe = win.executableName.toLowerCase();
+  // The Windows Run box belongs to Explorer and executes what is typed into it.
+  if (TERMINAL_EXECUTABLES.has(exe) || (exe === "explorer.exe" && win.title === "Run")) {
+    const entersKey = input.keys?.some((key) => /^(enter|return)$/i.test(key.trim()));
+    if (entersKey) return `Pressing Enter in ${win.executableName} runs what is typed there.`;
+    if (input.text !== undefined && /[\r\n]/.test(input.text)) {
+      return `Typing into ${win.executableName} will run: ${input.text}`;
+    }
+  }
   if (PASSWORD_MANAGER_EXECUTABLES.has(exe)) {
     return `Interacting with password manager (${win.executableName}).`;
   }
+  const isMessaging =
+    MESSAGING_EXECUTABLES.has(exe) ||
+    (BROWSER_EXECUTABLES.has(exe) && WEB_MESSAGING_TITLE.test(win.title));
   if (
-    MESSAGING_EXECUTABLES.has(exe) &&
+    isMessaging &&
     (input.toolName === "computer_click" ||
       input.toolName === "computer_type_text" ||
       input.toolName === "computer_press_keys")
@@ -308,6 +383,7 @@ const make = Effect.fn("ComputerUseService.make")(function* (
         allAppsAllowed: internal.allAppsThreads.has(internal.activeController.threadId),
       },
       build: BUILD,
+      emergencyStopUnavailable: internal.hotkeyUnavailable,
       pendingApprovals: Array.from(internal.pendingApprovals.values(), (entry) => entry.request),
       lastEmergencyStopAt: internal.lastEmergencyStopAt,
       lastEmergencyStopReason: internal.lastEmergencyStopReason,
@@ -327,6 +403,7 @@ const make = Effect.fn("ComputerUseService.make")(function* (
         shortcut: null,
         onTriggered: () => {},
       });
+      yield* Ref.update(stateRef, (state) => ({ ...state, hotkeyUnavailable: false }));
     }
   });
 
@@ -376,10 +453,11 @@ const make = Effect.fn("ComputerUseService.make")(function* (
   const armHotkey = Effect.fn("ComputerUseService.armHotkey")(function* () {
     const settings = yield* readSettingsSnapshot;
     if (!settings.emergencyStopShortcut) return;
-    yield* driver.registerEmergencyStopHotkey({
+    const registered = yield* driver.registerEmergencyStopHotkey({
       shortcut: settings.emergencyStopShortcut,
       onTriggered: onWorkerHotkeyTriggered,
     });
+    yield* Ref.update(stateRef, (state) => ({ ...state, hotkeyUnavailable: !registered }));
   });
 
   const setTargetApp = (threadId: ThreadId, executableName: string | null) =>
@@ -631,6 +709,7 @@ const make = Effect.fn("ComputerUseService.make")(function* (
         readonly explicitReason?: string | undefined;
         readonly window?: ComputerUseWindow | null | undefined;
         readonly keys?: ReadonlyArray<string> | undefined;
+        readonly text?: string | undefined;
       },
     ) {
       const reason = detectSensitiveActionReason(input);
@@ -722,6 +801,7 @@ const make = Effect.fn("ComputerUseService.make")(function* (
     options?: {
       readonly explicitConfirmation?: string | undefined;
       readonly keys?: ReadonlyArray<string> | undefined;
+      readonly text?: string | undefined;
     },
   ) {
     const win = yield* driver.getForegroundWindow();
@@ -750,6 +830,7 @@ const make = Effect.fn("ComputerUseService.make")(function* (
       explicitReason: options?.explicitConfirmation,
       window: win,
       keys: options?.keys,
+      text: options?.text,
     });
     return win;
   });
@@ -757,15 +838,31 @@ const make = Effect.fn("ComputerUseService.make")(function* (
   const releaseControl = Effect.fn("ComputerUseService.releaseControl")(function* (
     threadId?: ThreadId,
   ) {
-    const released = yield* Ref.modify(stateRef, (state) => {
-      if (
-        state.activeController === null ||
-        (threadId !== undefined && state.activeController.threadId !== threadId)
-      ) {
-        return [false, state] as const;
+    const { released, denied } = yield* Ref.modify(stateRef, (state) => {
+      const releases =
+        state.activeController !== null &&
+        (threadId === undefined || state.activeController.threadId === threadId);
+      // A prompt left behind by a finished run must not hand control back to it.
+      const pending = new Map(state.pendingApprovals);
+      const cancelled: Array<PendingApprovalEntry> = [];
+      for (const [id, entry] of pending) {
+        if (threadId === undefined || entry.request.threadId === threadId) {
+          pending.delete(id);
+          cancelled.push(entry);
+        }
       }
-      return [true, { ...state, activeController: null }] as const;
+      return [
+        { released: releases, denied: cancelled },
+        {
+          ...state,
+          activeController: releases ? null : state.activeController,
+          pendingApprovals: pending,
+        },
+      ] as const;
     });
+    for (const entry of denied) {
+      yield* Deferred.succeed(entry.deferred, false).pipe(Effect.ignore);
+    }
     if (released) {
       yield* driver.releaseAllInput();
       yield* disarmHotkeyIfIdle();
@@ -1041,6 +1138,7 @@ const make = Effect.fn("ComputerUseService.make")(function* (
       const epoch = yield* assertPermissionsAndAcquireLock(caller, "computer_type_text");
       const win = yield* inspectAndAuthorizeForeground(caller, "computer_type_text", {
         explicitConfirmation: input.requiresConfirmation,
+        text: input.text,
       });
       const { pasted } = yield* withInputSafety(
         epoch,
@@ -1163,6 +1261,10 @@ const make = Effect.fn("ComputerUseService.make")(function* (
         toolName: "computer_open_app",
         appName: appName || input.app,
         windowTitle: null,
+      });
+      yield* ensureSensitiveConfirmed(caller, {
+        toolName: "computer_open_app",
+        explicitReason: riskyLaunchReason(input.app, input.args ?? []),
       });
       const opened = yield* withInputSafety(
         epoch,

@@ -148,6 +148,10 @@ vi.mock(import("./SidekickChainSettings"), async (original) => ({
   ...(await original()),
   SidekickChainSettings: (() => null) as never,
 }));
+vi.mock(import("./SidekickLimitSettings"), async (original) => ({
+  ...(await original()),
+  SidekickLimitSettings: (() => null) as never,
+}));
 
 vi.mock(import("../files/projectFilesQueryState"), async (original) => ({
   ...(await original()),

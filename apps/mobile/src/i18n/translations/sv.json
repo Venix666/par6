@@ -15108,5 +15108,7 @@
   "347dc19a9e8a851f": "Status väntar",
   "70c19b23c2161635": "Öppna i Jira",
   "b4659be7598a254a": "Kunde inte öppna ärendet",
-  "c4431974e2e28c5f": "Jira-ärendet kunde inte öppnas."
+  "c4431974e2e28c5f": "Jira-ärendet kunde inte öppnas.",
+  "74d0c9218d502f25": "Kunde inte försöka igen med agenten",
+  "eac5a7ecccae659b": ["Ingen aktivitet sedan ", ["time"]]
 }

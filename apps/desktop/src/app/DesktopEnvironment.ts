@@ -41,6 +41,8 @@ export class DesktopEnvironment extends Context.Service<
     readonly isPackaged: boolean;
     readonly isDevelopment: boolean;
     readonly isPortable: boolean;
+    /** `appVersion`, plus the build number for a portable copy that can update itself. */
+    readonly updateVersion: string;
     readonly appVersion: string;
     readonly appPath: string;
     readonly resourcesPath: string;
@@ -179,7 +181,9 @@ const make = Effect.fn("desktop.environment.make")(function* (
     appVersion: input.appVersion,
     isPortable: config.portable,
   });
-  const displayName = branding.displayName;
+  const portableBuild = config.portable ? Option.getOrUndefined(config.portableBuild) : undefined;
+  const displayName =
+    portableBuild === undefined ? branding.displayName : `Par6 (build ${portableBuild})`;
   const stateDir = resolveDesktopStateDir({
     baseDir,
     isDevelopment,
@@ -201,6 +205,8 @@ const make = Effect.fn("desktop.environment.make")(function* (
     isDevelopment,
     isPortable: config.portable,
     appVersion: input.appVersion,
+    updateVersion:
+      portableBuild === undefined ? input.appVersion : `${input.appVersion}+build.${portableBuild}`,
     appPath: input.appPath,
     resourcesPath,
     homeDirectory,

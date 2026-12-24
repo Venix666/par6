@@ -1,7 +1,12 @@
 import {
   CommandId,
   MessageId,
+  type ModelSelection,
+  type OrchestrationV2AppThread,
+  sameModelSelection,
   type OrchestrationV2Command,
+  type OrchestrationV2Run,
+  type OrchestrationV2Subagent,
   type ServerProviderUsageLimits,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
@@ -13,6 +18,85 @@ export const hasAvailableCapacity = (limits: ServerProviderUsageLimits) =>
   limits.windows.every((window) => window.usedPercent < 100);
 
 export const MAX_OVERDUE_ARM_MS = 24 * 60 * 60 * 1000;
+
+export const SIDEKICK_FALLBACK_NOTE =
+  "Par3 continues this task in the same thread on the next picked model that has usage left, and reports again. Wait for that result before redoing the work; if none arrives, no model was available.";
+
+/** Delegated threads that run the parent's sidekick or a model of the sidekick chain. */
+export const isSidekickModel = (
+  chain: ReadonlyArray<ModelSelection>,
+  parent: Pick<OrchestrationV2AppThread, "sidekickModelSelection">,
+  model: ModelSelection,
+) =>
+  chain.some((entry) => sameModelSelection(entry, model)) ||
+  (parent.sidekickModelSelection != null &&
+    sameModelSelection(parent.sidekickModelSelection, model));
+
+const FALLBACK_PREFIX = "sidekick-fallback:";
+
+/** A run and the runs it took over from, so a replacement model does not get a fresh budget. */
+export function sidekickRunChain(
+  runs: ReadonlyArray<Pick<OrchestrationV2Run, "id" | "userMessageId">>,
+  run: Pick<OrchestrationV2Run, "id" | "userMessageId">,
+): ReadonlySet<OrchestrationV2Run["id"]> {
+  const chain = new Set([run.id]);
+  let current = run;
+  while (current.userMessageId.startsWith(FALLBACK_PREFIX)) {
+    const previous = runs.find(
+      (other) => `${FALLBACK_PREFIX}${other.id}` === current.userMessageId,
+    );
+    if (previous === undefined || chain.has(previous.id)) break;
+    chain.add(previous.id);
+    current = previous;
+  }
+  return chain;
+}
+
+/**
+ * Whether the parent may get a failed sidekick back: it was not stopped (by a limit or
+ * by the user), and reviving the task stays within its running-task limit.
+ */
+export function parentAllowsSidekickFallback(
+  parent: {
+    readonly runs: ReadonlyArray<Pick<OrchestrationV2Run, "ordinal" | "status">>;
+    readonly subagents: ReadonlyArray<Pick<OrchestrationV2Subagent, "origin" | "status">>;
+  },
+  maxRunning: number,
+) {
+  const latest = parent.runs.reduce<(typeof parent.runs)[number] | undefined>(
+    (found, run) => (found === undefined || run.ordinal > found.ordinal ? run : found),
+    undefined,
+  );
+  if (latest?.status === "interrupted" || latest?.status === "cancelled") return false;
+  if (maxRunning <= 0) return true;
+  const running = parent.subagents.filter(
+    (task) =>
+      task.origin === "app_owned" && ["pending", "running", "waiting"].includes(task.status),
+  );
+  return running.length < maxRunning;
+}
+
+export function sidekickFallbackCommand(
+  thread: ProjectionStore.ProjectionLimitRecoveryCandidate,
+  previous: ModelSelection,
+  modelSelection: ModelSelection,
+): OrchestrationV2Command | null {
+  if (!thread.latestRunId) return null;
+  const id = `${FALLBACK_PREFIX}${thread.latestRunId}`;
+  return {
+    type: "message.dispatch",
+    commandId: CommandId.make(id),
+    messageId: MessageId.make(id),
+    threadId: thread.id,
+    sidekickFallbackOfRunId: thread.latestRunId,
+    modelSelection,
+    text: `${previous.model} reached its usage limit, so ${modelSelection.model} took over. Continue this task where it left off. Preserve completed work and check existing results before repeating actions.`,
+    attachments: [],
+    dispatchMode: { type: "start_immediately" },
+    createdBy: "agent",
+    creationSource: "server",
+  };
+}
 
 export function limitRecoveryCommand(
   thread: ProjectionStore.ProjectionLimitRecoveryCandidate,

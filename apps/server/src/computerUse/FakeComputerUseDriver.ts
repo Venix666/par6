@@ -54,6 +54,8 @@ export interface FakeComputerUseDriverOptions {
   readonly windows?: ReadonlyArray<ComputerUseWindow>;
   readonly failNextAction?: ComputerUseError | null;
   readonly leaveHeldInputOnFailure?: boolean;
+  /** Another app already owns the emergency-stop shortcut. */
+  readonly hotkeyUnavailable?: boolean;
 }
 
 export interface FakeComputerUseDriverController {
@@ -312,7 +314,7 @@ export function makeFakeComputerUseDriver(
       return yield* Effect.sync(() => {
         controller.registeredHotkey = shortcut;
         hotkeyHandler = shortcut === null ? null : onTriggered;
-        return shortcut !== null;
+        return shortcut !== null && options.hotkeyUnavailable !== true;
       });
     }),
   });

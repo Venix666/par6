@@ -52,7 +52,11 @@ import {
   turnItemUpdatedEvent,
 } from "../../testkit/PersistenceFixtures.ts";
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
-import { limitRecoveryCommand } from "./usageLimitRecovery.ts";
+import {
+  limitRecoveryCommand,
+  parentAllowsSidekickFallback,
+  sidekickRunChain,
+} from "./usageLimitRecovery.ts";
 
 const completedAt = DateTime.makeUnsafe("2026-10-20T10:00:00.000Z");
 const checkedAt = "2026-10-20T10:01:00.000Z";
@@ -292,6 +296,136 @@ describe("usage-limit capacity recovery", () => {
     }).pipe(Effect.scoped),
   );
 });
+
+it.effect("moves a limited sidekick to the next model that has usage left", () =>
+  Effect.gen(function* () {
+    const startMs = Date.parse("2026-10-20T10:01:00.000Z");
+    yield* TestClock.setTime(startMs);
+    const failedAt = DateTime.makeUnsafe(startMs - 60_000);
+    const commands = yield* Queue.unbounded<OrchestrationV2ServerCommand>();
+    const childId = ThreadId.make("thread:sidekick-fallback:child");
+    const parentId = ThreadId.make("thread:sidekick-fallback:parent");
+    const runId = RunId.make("run:sidekick-fallback");
+    const instanceId = capacityThread.providerInstanceId;
+    const model = (name: string) => ({ instanceId, model: name });
+    const settings = { sidekickChain: [model("first"), model("used-up"), model("third")] };
+    const provider = {
+      instanceId,
+      enabled: true,
+      snapshot: {
+        getSnapshot: Effect.succeed({
+          installed: true,
+          auth: { status: "authenticated" },
+          status: "ready",
+          driver: "claudeAgent",
+          models: settings.sidekickChain.map((entry) => ({ slug: entry.model })),
+          usageLimits: {
+            checkedAt: DateTime.formatIso(failedAt),
+            windows: [{ id: "weekly_used-up", usedPercent: 100, modelIds: ["used-up"] }],
+          },
+        }),
+      },
+    } as unknown as ProviderInstance;
+    const baseRuntime = ProviderReplayHarness.layerWithRegistry(
+      { name: "usage-limit-sidekick-fallback" },
+      ProviderAdapterRegistry.layerFromAdapters([]),
+      { databaseLayer: SqlitePersistence.layerMemory, runEffectWorker: false, settings },
+    );
+    const observedThreads = Layer.effect(
+      ThreadManagement.ThreadManagementService,
+      Effect.map(ThreadManagement.ThreadManagementService, (service) =>
+        ThreadManagement.ThreadManagementService.of({
+          ...service,
+          dispatch: (command) =>
+            Queue.offer(commands, command).pipe(Effect.as({ sequence: 1, storedEvents: [] })),
+        }),
+      ),
+    ).pipe(Layer.provide(baseRuntime));
+    const instanceRegistry = Layer.effect(
+      ProviderInstanceRegistry.ProviderInstanceRegistry,
+      Effect.map(ProviderInstanceRegistry.ProviderInstanceRegistry, (registry) =>
+        ProviderInstanceRegistry.ProviderInstanceRegistry.of({
+          ...registry,
+          listInstances: Effect.succeed([provider]),
+        }),
+      ),
+    ).pipe(Layer.provide(ProviderInstanceRegistry.layerEmpty));
+    const workerDeps = Layer.mergeAll(
+      baseRuntime,
+      observedThreads,
+      instanceRegistry,
+      Scheduler.layer,
+      ServerSettings.layerTest(settings),
+    );
+    yield* Effect.gen(function* () {
+      const sink = yield* EventSink.EventSinkV2;
+      const thread = (id: ThreadId) =>
+        makeThread(id, failedAt, {
+          providerInstanceId: instanceId,
+          modelSelection: model("first"),
+          updatedAt: failedAt,
+        });
+      const child = thread(childId);
+      yield* sink.write({
+        events: [
+          threadCreatedEvent("event:sidekick-fallback:parent", thread(parentId), failedAt),
+          threadCreatedEvent(
+            "event:sidekick-fallback:child",
+            {
+              ...child,
+              lineage: {
+                ...child.lineage,
+                relationshipToParent: "subagent",
+                parentThreadId: parentId,
+              },
+            },
+            failedAt,
+          ),
+          runEvent(
+            "event:sidekick-fallback:run",
+            "run.created",
+            makeRun(childId, runId, failedAt, { status: "failed", completedAt: failedAt }),
+            failedAt,
+          ),
+          turnItemUpdatedEvent(
+            "event:sidekick-fallback:error",
+            {
+              id: TurnItemId.make("item:sidekick-fallback:error"),
+              threadId: childId,
+              runId,
+              nodeId: null,
+              providerThreadId: null,
+              providerTurnId: null,
+              nativeItemRef: null,
+              parentItemId: null,
+              ordinal: 1,
+              status: "failed",
+              title: null,
+              startedAt: failedAt,
+              completedAt: failedAt,
+              updatedAt: failedAt,
+              type: "error",
+              failure: {
+                class: "usage_limit",
+                message: "Plan limit reached.",
+                code: null,
+                retryable: null,
+              },
+            },
+            failedAt,
+          ),
+        ],
+      });
+      yield* Layer.build(UsageLimitRecoveryWorker.layer);
+      expect(yield* Queue.take(commands)).toMatchObject({
+        type: "message.dispatch",
+        threadId: childId,
+        sidekickFallbackOfRunId: runId,
+        modelSelection: model("third"),
+      });
+    }).pipe(Effect.provide(workerDeps));
+  }).pipe(Effect.scoped),
+);
 
 it.effect("idle sweeps skip SQL until the next wake time or a relevant event", () =>
   Effect.gen(function* () {
@@ -694,4 +828,27 @@ describe("limitRecoveryCommand arming", () => {
         }).pipe(Effect.provide(layerTest));
       }),
   );
+});
+
+describe("sidekick fallback within delegation limits", () => {
+  const task = { origin: "app_owned", status: "running" } as const;
+
+  it("does not revive a task past the running limit or under a stopped parent", () => {
+    const parent = { runs: [{ ordinal: 1, status: "completed" as const }], subagents: [task] };
+    expect(parentAllowsSidekickFallback(parent, 0)).toBe(true);
+    expect(parentAllowsSidekickFallback(parent, 2)).toBe(true);
+    expect(parentAllowsSidekickFallback(parent, 1)).toBe(false);
+    expect(
+      parentAllowsSidekickFallback(
+        { ...parent, runs: [...parent.runs, { ordinal: 2, status: "interrupted" }] },
+        0,
+      ),
+    ).toBe(false);
+  });
+
+  it("counts the runs a replacement model took over from", () => {
+    const first = { id: RunId.make("a"), userMessageId: MessageId.make("task") };
+    const second = { id: RunId.make("b"), userMessageId: MessageId.make("sidekick-fallback:a") };
+    expect([...sidekickRunChain([first, second], second)]).toEqual(["b", "a"]);
+  });
 });

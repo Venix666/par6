@@ -19,7 +19,7 @@ import * as WorkflowAgentThreads from "../workflows/WorkflowAgentThreads.ts";
 import { WorkflowAgents } from "../workflows/WorkflowAgents.ts";
 import { WorkflowForge, unavailable as unavailableForge } from "../workflows/WorkflowForge.ts";
 import * as ThreadIssueService from "./ThreadIssueService.ts";
-import { limitRecoveryCommand } from "./usageLimitRecovery.ts";
+import { limitRecoveryCommand, sidekickFallbackCommand } from "./usageLimitRecovery.ts";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as SourceControlProviderRegistry from "../sourceControl/SourceControlProviderRegistry.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
@@ -6474,6 +6474,7 @@ it.layer(layerFallbackTests)("automation fallback", (it) => {
     "edited",
     "no-fallback",
     "cancelled",
+    "sidekick",
   ] as const)("guards fallback: %s", (scenario) =>
     Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
@@ -6535,7 +6536,9 @@ it.layer(layerFallbackTests)("automation fallback", (it) => {
           text: "Do work",
           attachments: [],
           scheduledTaskId: ScheduledTaskId.make(taskId),
-          ...(scenario === "no-fallback" ? {} : { scheduledTaskFallback: fallback }),
+          ...(scenario === "no-fallback" || scenario === "sidekick"
+            ? {}
+            : { scheduledTaskFallback: fallback }),
           dispatchMode: { type: queue ? "queue_after_active" : "defer_start" },
           createdBy: "user",
           creationSource: "web",
@@ -6551,6 +6554,41 @@ it.layer(layerFallbackTests)("automation fallback", (it) => {
         );
       }
       const source = (yield* orchestrator.getThreadProjection(threadId)).runs[0]!;
+      if (scenario === "sidekick") {
+        const { thread } = yield* orchestrator.getThreadProjection(threadId);
+        yield* orchestrator.dispatch({
+          type: "thread.create",
+          commandId: CommandId.make("fallback:sidekick:parent"),
+          threadId: ThreadId.make("fallback:sidekick:parent"),
+          projectId,
+          title: "Lead",
+          modelSelection,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          branch: null,
+          worktreePath: process.cwd(),
+          createdBy: "user",
+          creationSource: "web",
+        });
+        yield* events.write({
+          events: [
+            {
+              id: EventId.make("fallback:sidekick:lineage"),
+              type: "thread.metadata-updated",
+              threadId,
+              occurredAt: now,
+              payload: {
+                ...thread,
+                lineage: {
+                  ...thread.lineage,
+                  relationshipToParent: "subagent",
+                  parentThreadId: ThreadId.make("fallback:sidekick:parent"),
+                },
+              },
+            },
+          ],
+        });
+      }
       const failRun = (
         run: OrchestrationV2Run,
         suffix: string,
@@ -6654,6 +6692,28 @@ it.layer(layerFallbackTests)("automation fallback", (it) => {
             },
           ],
         });
+      if (scenario === "sidekick") {
+        const [sidekick] = yield* store.getLimitRecoveryCandidates({
+          now,
+          autoResume: false,
+          snooze: false,
+          sidekickFallbacks: true,
+        });
+        assert.equal(sidekick?.id, threadId);
+        const fallbackCommand = sidekickFallbackCommand(sidekick!, modelSelection, fallback)!;
+        yield* orchestrator.dispatch(fallbackCommand);
+        const switched = yield* orchestrator.getThreadProjection(threadId);
+        assert.deepEqual(switched.thread.modelSelection, fallback);
+        assert.lengthOf(switched.runs, 2);
+        const again = yield* store.getLimitRecoveryCandidates({
+          now,
+          autoResume: false,
+          snooze: false,
+          sidekickFallbacks: true,
+        });
+        assert.isFalse(again.some((entry) => entry.id === threadId));
+        return;
+      }
       const candidates = yield* store.getLimitRecoveryCandidates({
         now,
         autoResume: true,

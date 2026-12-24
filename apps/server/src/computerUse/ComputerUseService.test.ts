@@ -4,6 +4,7 @@ import {
   type ComputerUseApprovalRequest,
   ComputerUseError,
   type ComputerUseState,
+  type OrchestrationV2DomainEvent,
   type ComputerUseWindow,
   ThreadId,
 } from "@t3tools/contracts";
@@ -16,7 +17,10 @@ import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 
+import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
+import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as ComputerUseRunReactor from "./ComputerUseRunReactor.ts";
 import {
   type ComputerUseCaller,
   ComputerUseService,
@@ -165,6 +169,18 @@ const grantInitialControl = (harness: TestHarness, caller: ComputerUseCaller) =>
     const displaysFiber = yield* Effect.forkChild(harness.service.listDisplays(caller, {}));
     yield* harness.approveNext("initial_control", (req) => req.threadId === caller.threadId);
     yield* Fiber.join(displaysFiber);
+  });
+
+const allowAllApps = (harness: TestHarness, caller: ComputerUseCaller) =>
+  Effect.gen(function* () {
+    const fiber = yield* Effect.forkChild(harness.service.listDisplays(caller, {}));
+    const request = yield* harness.awaitNextApproval();
+    yield* harness.service.respondApproval({
+      requestId: request.id,
+      approved: true,
+      allowThread: true,
+    });
+    yield* Fiber.join(fiber);
   });
 
 describe("ComputerUseService", () => {
@@ -743,6 +759,124 @@ describe("ComputerUseService", () => {
       const after = yield* Effect.forkChild(harness.service.listDisplays(caller, {}));
       yield* harness.denyNext("initial_control");
       expect((yield* Effect.flip(Fiber.join(after))).code).toBe("approval_denied");
+    }),
+  );
+
+  it.effect("confirms shell launches and launch arguments even when all apps are allowed", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness();
+      const caller = makeCaller();
+      yield* allowAllApps(harness, caller);
+
+      for (const input of [
+        { app: "powershell", args: ["-Command", "Remove-Item C:/x"] },
+        { app: "pwsh.exe" },
+        { app: "C:/tools/cleanup.bat" },
+        { app: "notepad.exe", args: ["C:/notes.txt"] },
+      ]) {
+        const fiber = yield* Effect.forkChild(harness.service.openApp(caller, input));
+        const request = yield* harness.denyNext("sensitive_action");
+        for (const arg of input.args ?? []) expect(request.summary).toContain(arg);
+        expect((yield* Effect.flip(Fiber.join(fiber))).code).toBe("approval_denied");
+      }
+      expect(harness.driver.actions.filter((action) => action.type === "openApp")).toHaveLength(0);
+
+      yield* harness.service.openApp(caller, { app: "notepad.exe" });
+    }),
+  );
+
+  it.effect("confirms before running a command in a terminal", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness({
+        driverOptions: {
+          windows: [makeWindow({ title: "Windows PowerShell", executableName: "powershell.exe" })],
+        },
+      });
+      const caller = makeCaller();
+      yield* allowAllApps(harness, caller);
+
+      yield* harness.service.typeText(caller, { text: "dir" });
+      for (const run of [
+        harness.service.pressKeys(caller, { keys: ["Enter"] }),
+        harness.service.typeText(caller, { text: "del x\n" }),
+      ]) {
+        const fiber = yield* Effect.forkChild(run);
+        yield* harness.denyNext("sensitive_action");
+        expect((yield* Effect.flip(Fiber.join(fiber))).code).toBe("approval_denied");
+      }
+      expect(harness.driver.actions.filter((action) => action.type === "pressKeys")).toHaveLength(
+        0,
+      );
+    }),
+  );
+
+  it.effect("confirms before clicking in web mail", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness({
+        driverOptions: {
+          windows: [
+            makeWindow({
+              title: "Inbox (3) - someone@example.com - Gmail - Google Chrome",
+              executableName: "chrome.exe",
+            }),
+          ],
+        },
+      });
+      const caller = makeCaller();
+      yield* allowAllApps(harness, caller);
+
+      const fiber = yield* Effect.forkChild(
+        harness.service.click(caller, { x: 200, y: 200, coordinateSpace: "screen" }),
+      );
+      yield* harness.denyNext("sensitive_action");
+      expect((yield* Effect.flip(Fiber.join(fiber))).code).toBe("approval_denied");
+    }),
+  );
+
+  it.effect("reports an emergency-stop shortcut that could not be registered", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness({ driverOptions: { hotkeyUnavailable: true } });
+      const caller = makeCaller();
+      yield* grantInitialControl(harness, caller);
+      expect((yield* harness.service.getState).emergencyStopUnavailable).toBe(true);
+      yield* harness.service.releaseControl(caller.threadId);
+      expect((yield* harness.service.getState).emergencyStopUnavailable).toBe(false);
+    }),
+  );
+
+  it.effect("releases the desktop when the thread's run finishes", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness();
+      const caller = makeCaller();
+      yield* grantInitialControl(harness, caller);
+      let activeRuns: ReadonlyArray<unknown> = [{}];
+      const reactor = yield* ComputerUseRunReactor.ComputerUseRunReactor.pipe(
+        Effect.provide(
+          ComputerUseRunReactor.layer.pipe(
+            Layer.provide(
+              Layer.mergeAll(
+                Layer.succeed(Orchestrator.OrchestratorV2, {} as never),
+                Layer.succeed(ProjectionStore.ProjectionStoreV2, {
+                  getThreadRecords: () => Effect.succeed({ runs: activeRuns }),
+                } as never),
+                Layer.succeed(ComputerUseService, harness.service),
+              ),
+            ),
+          ),
+        ),
+      );
+      const finished = {
+        type: "run.updated",
+        threadId: caller.threadId,
+        payload: { status: "completed", startedAt: "2026-01-01T00:00:00.000Z" },
+      } as unknown as OrchestrationV2DomainEvent;
+
+      yield* reactor.handle(finished);
+      expect((yield* harness.service.getState).activeController).not.toBeNull();
+
+      activeRuns = [];
+      yield* reactor.handle(finished);
+      expect((yield* harness.service.getState).activeController).toBeNull();
     }),
   );
 });

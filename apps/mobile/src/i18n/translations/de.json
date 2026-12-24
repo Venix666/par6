@@ -15300,5 +15300,7 @@
   "347dc19a9e8a851f": "Status ausstehend",
   "70c19b23c2161635": "In Jira öffnen",
   "b4659be7598a254a": "Issue kann nicht geöffnet werden",
-  "c4431974e2e28c5f": "Das Jira-Issue konnte nicht geöffnet werden."
+  "c4431974e2e28c5f": "Das Jira-Issue konnte nicht geöffnet werden.",
+  "74d0c9218d502f25": "Agent konnte nicht erneut versucht werden",
+  "eac5a7ecccae659b": ["Keine Aktivität seit ", ["time"]]
 }

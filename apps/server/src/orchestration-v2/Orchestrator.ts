@@ -272,7 +272,13 @@ import { canShareGroup, newGroupFor } from "./threadGroups.ts";
 import { planThreadDeletion } from "./ThreadDeletion.ts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as ServerSettings from "../serverSettings.ts";
-import { limitRecoveryCommand } from "./usageLimitRecovery.ts";
+import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+import { sidekickFallbackModels } from "@t3tools/shared/usageLimits";
+import {
+  isSidekickModel,
+  limitRecoveryCommand,
+  SIDEKICK_FALLBACK_NOTE,
+} from "./usageLimitRecovery.ts";
 
 const isMessageQuestionAnswer = Schema.is(
   Schema.Union([TrimmedNonEmptyString, Schema.NonEmptyArray(TrimmedNonEmptyString)]),
@@ -857,6 +863,7 @@ function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
     case "delegated_task.remote.complete":
     case "delegated_task.remote.start":
     case "delegated_task.remote.stop":
+    case "delegated_task.quiet":
     case "delegated_task.wake-policy":
     case "delegated_task.completion-delivery.acknowledge":
     case "delegated_task.completion-delivery.dispose":
@@ -1042,7 +1049,8 @@ function mayStartSubagentFollowup(
   return (
     command.createdBy === "user" ||
     command.creationSource === "mcp" ||
-    command.usageLimitContinuationOfRunId !== undefined
+    command.usageLimitContinuationOfRunId !== undefined ||
+    command.sidekickFallbackOfRunId !== undefined
   );
 }
 
@@ -8710,6 +8718,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       command.restartContinuationOfRunId,
       command.usageLimitContinuationOfRunId,
       command.scheduledTaskFallbackOfRunId,
+      command.sidekickFallbackOfRunId,
       command.steerFollowUpOfRunId,
       command.delegatedCompletion?.parentRunId,
       ...(command.dispatchMode.type === "steer_active" ||
@@ -8923,6 +8932,29 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           commandId: command.commandId,
           commandType: command.type,
           cause: "This thread can no longer be resumed from that run.",
+        });
+      }
+    }
+    if (command.sidekickFallbackOfRunId !== undefined) {
+      const source = projection.runs.find((run) => run.id === command.sidekickFallbackOfRunId);
+      if (
+        command.commandId !== `sidekick-fallback:${command.sidekickFallbackOfRunId}` ||
+        command.dispatchMode.type !== "start_immediately" ||
+        source?.status !== "failed" ||
+        latestExecutedRun(projection.runs)?.id !== source.id ||
+        latestRootProviderFailure(source, projection.turnItems)?.class !== "usage_limit" ||
+        projection.thread.lineage.relationshipToParent !== "subagent" ||
+        projection.thread.providerInstanceId !== source.providerInstanceId ||
+        projection.thread.archivedAt !== null ||
+        projection.thread.deletedAt !== null ||
+        projection.thread.settledOverride === "settled" ||
+        projection.runtimeRequests.some((request) => request.status === "pending") ||
+        (yield* stopReachedRun(command, command.threadId, source.id))
+      ) {
+        return yield* new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause: "This sidekick can no longer be resumed from that run.",
         });
       }
     }
@@ -9344,6 +9376,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     const continuedRunId =
       command.restartContinuationOfRunId ??
       command.usageLimitContinuationOfRunId ??
+      command.sidekickFallbackOfRunId ??
       command.manualContinuationOfRunId;
     const outputSchema =
       command.outputSchema ??
@@ -12179,6 +12212,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       (command.notification === undefined &&
         command.createdBy !== "user" &&
         command.usageLimitContinuationOfRunId === undefined &&
+        command.sidekickFallbackOfRunId === undefined &&
         command.senderThreadId === child.id)
     )
       return;
@@ -12902,6 +12936,44 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       }
     }
   });
+
+  const dispatchDelegatedTaskQuiet = Effect.fn("orchestrationV2.dispatch.delegatedTaskQuiet")(
+    function* (
+      command: Extract<OrchestrationV2InternalCommand, { readonly type: "delegated_task.quiet" }>,
+      events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
+    ) {
+      const { subagents } = yield* projectionStore
+        .getThreadRecords(command.parentThreadId, ["subagents"], { subagentIds: [command.taskId] })
+        .pipe(
+          Effect.mapError(
+            (cause) => new OrchestratorProjectionError({ threadId: command.parentThreadId, cause }),
+          ),
+        );
+      const task = subagents.find(
+        (candidate) => candidate.id === command.taskId && candidate.origin === "app_owned",
+      );
+      // A task that settled since the check needs no warning.
+      if (task === undefined || isTerminalDelegatedTaskStatus(task.status)) return;
+      const now = yield* DateTime.now;
+      const { quietSince: _previous, ...rest } = task;
+      yield* emit(
+        events,
+        command,
+      )({
+        type: "subagent.updated",
+        threadId: command.parentThreadId,
+        ...(task.runId === null ? {} : { runId: task.runId }),
+        nodeId: task.id,
+        driver: task.driver,
+        occurredAt: now,
+        payload: {
+          ...rest,
+          ...(command.quietSince === null ? {} : { quietSince: command.quietSince }),
+          updatedAt: now,
+        },
+      });
+    },
+  );
 
   /** Runs a pending remote task: the queued run there that carries it started. */
   const dispatchRemoteDelegatedTaskStart = Effect.fn(
@@ -17767,6 +17839,22 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     );
   });
 
+  const sidekickWillFallBack = Effect.fn("Orchestrator.sidekickWillFallBack")(function* (
+    child: OrchestrationV2AppThread,
+    parent: OrchestrationV2AppThread,
+  ) {
+    const settings = yield* serverSettings.getSettings.pipe(Effect.orDie);
+    const project = resolveProjectSettings(settings, child.projectId).settings;
+    return (
+      isSidekickModel(project.sidekickChain, parent, child.modelSelection) &&
+      sidekickFallbackModels({
+        chain: project.sidekickChain,
+        fallback: project.fallbackModelSelection,
+        current: child.modelSelection,
+      }).length > 0
+    );
+  });
+
   const childAwaitsFollowUp = (
     child: Pick<DelegatedChildControls, "turnItems">,
     runs: ReadonlyArray<OrchestrationV2Run>,
@@ -18306,7 +18394,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ...task,
         providerThreadId: childRun.providerThreadId,
         status: terminalStatus,
-        result: result.text,
+        result:
+          terminalStatus === "failed" &&
+          latestRootProviderFailure(childRun, childResult.turnItems)?.class === "usage_limit" &&
+          (yield* sidekickWillFallBack(childControls.thread, parentProjection.thread))
+            ? `${result.text}\n\n${SIDEKICK_FALLBACK_NOTE}`
+            : result.text,
         completedAt: now,
         updatedAt: now,
         // The cancelling parent gets no wake, and the task records the run it settled from.
@@ -19598,6 +19691,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         break;
       case "delegated_task.remote.start":
         yield* dispatchRemoteDelegatedTaskStart(command, events);
+        break;
+      case "delegated_task.quiet":
+        yield* dispatchDelegatedTaskQuiet(command, events);
         break;
       case "delegated_task.remote.stop":
         yield* dispatchRemoteDelegatedTaskStop(command, events);

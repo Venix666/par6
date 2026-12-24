@@ -21112,6 +21112,13 @@
   "c23c1f8ee3808edb": "Tillåt",
   "c57937496ff7b39a": "Agenten styr din dator",
   "47b7f015bdd220f4": "Alla appar tillåtna",
+  "e3e2e1b2698a5b77": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " fungerar inte. Använd Stoppa."
+  ],
   "bb54549f70c0fa56": [
     {
       "i": 1,
@@ -24978,5 +24985,20 @@
       "i": 3,
       "v": "v"
     }
-  ]
+  ],
+  "6ed4230b6496ea81": "Gräns för verktygsanrop per sidekick-uppgift",
+  "e14797788503d876": "Stäng av gränsen för verktygsanrop",
+  "986d122ef5558c2e": "Utgiftsgräns per sidekick i US-dollar",
+  "facbeb2c60c630b8": "Stäng av utgiftsgränsen",
+  "586c42f8b234b03e": "Maximalt sidekick-djup",
+  "95d8b80efcd8de94": "Stäng av djupgränsen",
+  "657f62d7b585a446": "Högsta antal delegerade uppgifter som körs samtidigt per tråd",
+  "f6045b90d8fcf9ea": "Stäng av gränsen för körande uppgifter",
+  "00da578d877427c2": "Sidekick-gränser",
+  "1c90cd5e00a2eb80": "En sidekick-uppgift som når en gräns för verktygsanrop eller utgifter stoppas, och tråden som delegerade den får veta varför. Gränser för djup och körande uppgifter avvisar nya delegeringar. 0 betyder ingen gräns. Utgiften är en uppskattning och okänd för vissa leverantörer.",
+  "2797f6f8c57b5a46": "sidekick gräns tak budget utgift kostnad steg verktygsanrop skenande",
+  "eac5a7ecccae659b": ["Ingen aktivitet sedan ", ["time"]],
+  "cfed2a9a4d249a68": ["Försök igen med underagenten ", ["threadTitle"]],
+  "05586ecec358d8b9": "Kunde inte försöka igen med underagenten",
+  "1f6ef48c243d7dcf": "Försök igen med underagenten"
 }

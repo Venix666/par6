@@ -22,6 +22,8 @@ import {
 } from "@t3tools/client-runtime/state/subagentRuntime";
 import {
   deriveThreadSubagentsOverview,
+  QUIET_SIDEKICK_RETRY_PROMPT,
+  resolveQuietSidekick,
   type ThreadSubagentOverviewRow,
 } from "@t3tools/client-runtime/state/thread-subagents";
 import { subagentRequest, threadFamilyRead } from "@t3tools/client-runtime/state/threads";
@@ -44,6 +46,7 @@ import {
   ChevronDownIcon,
   GitBranchIcon,
   GitForkIcon,
+  RotateCcwIcon,
   SquareIcon,
 } from "lucide-react";
 import { createContext, Fragment, use, useState, type ReactNode } from "react";
@@ -51,7 +54,7 @@ import { createContext, Fragment, use, useState, type ReactNode } from "react";
 import { RelativeTime } from "~/components/RelativeTime";
 import { useSideThreadTrigger } from "~/hooks/useSideThreadTrigger";
 import { openSideThread } from "~/lib/sideChatPane";
-import { cn } from "~/lib/utils";
+import { cn, newMessageId } from "~/lib/utils";
 import { requestWorkspaceFocus } from "~/lib/workspaceFocus";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { selectThreadRightPanelState, useRightPanelStore } from "~/rightPanelStore";
@@ -130,6 +133,7 @@ interface PanelCtxValue {
   readonly openSideThread: (threadId: ThreadId, intent: SideThreadOpenIntent) => void;
   readonly openInMain: (threadId: ThreadId) => void;
   readonly stopTarget: (stopKey: string, target: PanelSubagentStopTarget) => void;
+  readonly retryQuiet: (target: NonNullable<ReturnType<typeof resolveQuietSidekick>>) => void;
 }
 
 const PanelCtx = createContext<PanelCtxValue | null>(null);
@@ -504,6 +508,16 @@ function SubagentRowItem(props: {
       : attentionKind === "user_input"
         ? gt`Needs input`
         : null;
+  const quiet = resolveQuietSidekick(row);
+  const quietLabel =
+    quiet === null
+      ? null
+      : gt`No activity since ${{
+          time: DateTime.toDateUtc(quiet.since).toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
+        }}`;
   const preview = formatCompactPreview(
     (subagent ? subagentDetailPreview(subagent) : null) ??
       (childShell?.latestVisibleMessage?.role === "assistant"
@@ -667,7 +681,7 @@ function SubagentRowItem(props: {
           <SubagentRowTrailing
             status={shownStatus}
             active={active}
-            attention={attention}
+            attention={attention ?? quietLabel}
             timing={timing}
           />
         }
@@ -751,6 +765,15 @@ function SubagentRowItem(props: {
         actions={
           stopTarget !== null || childThreadId !== null ? (
             <>
+              {quiet !== null && ctx.canOperate ? (
+                <RowActionButton
+                  label={gt`Retry subagent ${{ threadTitle: title }}`}
+                  tooltip={<T>Retry subagent</T>}
+                  onClick={() => ctx.retryQuiet(quiet)}
+                >
+                  <RotateCcwIcon aria-hidden className="size-3.5" />
+                </RowActionButton>
+              ) : null}
               {stopTarget !== null ? (
                 <RowActionButton
                   label={
@@ -859,6 +882,7 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
     (state) => selectThreadRightPanelState(state.byThreadKey, threadRef).surfaces,
   );
   const interruptTurn = useAtomCommand(threadEnvironment.interruptTurn);
+  const startTurn = useAtomCommand(threadEnvironment.startTurn);
   const stopWorkflowCommand = useAtomCommand(orchestrationEnvironment.stopWorkflow);
   const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const canOperateWorkflow = useAtomValue(
@@ -926,6 +950,27 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
         title:
           target.kind === "workflow" ? gt`Could not stop workflow` : gt`Could not stop subagent`,
       });
+    }
+  };
+
+  const retryQuiet: PanelCtxValue["retryQuiet"] = async ({ target }) => {
+    const result = await startTurn({
+      environmentId,
+      input: {
+        threadId: target.id,
+        runtimeMode: target.runtimeMode,
+        interactionMode: target.interactionMode,
+        dispatchMode: "restart",
+        message: {
+          messageId: newMessageId(),
+          role: "user",
+          text: QUIET_SIDEKICK_RETRY_PROMPT,
+          attachments: [],
+        },
+      },
+    });
+    if (result._tag === "Failure") {
+      toastManager.add({ type: "error", title: gt`Could not retry subagent` });
     }
   };
 
@@ -1012,6 +1057,7 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
           },
           openInMain,
           stopTarget: (stopKey, target) => void stopTarget(stopKey, target),
+          retryQuiet: (target) => void retryQuiet(target),
         }}
       >
         <div data-testid="thread-subagents-panel" className="flex h-full min-h-0 flex-col">

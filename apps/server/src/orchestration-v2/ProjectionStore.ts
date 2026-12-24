@@ -983,6 +983,8 @@ export interface ProjectionStoreV2Shape {
     readonly threadId?: ThreadId;
     readonly includePendingResumes?: boolean;
     readonly activeLimitsOnly?: boolean;
+    /** Also return subagent threads whose run hit a limit within the last hour. */
+    readonly sidekickFallbacks?: boolean;
     readonly now: DateTime.Utc;
     readonly autoResume: boolean;
     readonly snooze: boolean;
@@ -7135,7 +7137,19 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
             AND t.archived_at IS NULL
             AND json_extract(t.payload_json, '$.settledOverride') IS NOT 'settled'
             AND (
-              (
+              ${
+                options.sidekickFallbacks === true
+                  ? sql`(
+                json_extract(t.payload_json, '$.lineage.relationshipToParent') = 'subagent'
+                AND julianday(r.completed_at) > julianday(${DateTime.formatIso(options.now)}, '-1 hours')
+                AND NOT EXISTS (
+                  SELECT 1 FROM orchestration_command_receipts receipt
+                  WHERE receipt.command_id = 'sidekick-fallback:' || r.run_id
+                )
+              )`
+                  : sql`0`
+              }
+              OR (
                 json_type(message.payload_json, '$.scheduledTaskFallback') = 'object'
                 AND EXISTS (
                   SELECT 1 FROM scheduled_tasks task

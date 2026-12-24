@@ -59,6 +59,7 @@ import { SUBAGENT_TONE_TEXT_CLASS, SubagentStatusDot } from "./SubagentStatusDot
 import { resolveSubagentRowPresentation } from "./threadAgentsPresentation";
 import { useVisibleElapsedClock } from "./use-visible-second-clock";
 import { useSubagentStop } from "./useSubagentStop";
+import { QuietSidekickNotice } from "./QuietSidekickNotice";
 import { MetaSeparator, ThreadWorkflowGroup } from "./ThreadWorkflowGroup";
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { useLinkedThreadReach } from "../../state/linkedThread";
@@ -691,18 +692,21 @@ function AgentRowBody(props: {
         </>
       }
       footer={
-        presentation.detail ? (
-          <Text
-            textRole="label"
-            numberOfLines={3}
-            className={cn(
-              "text-foreground-muted",
-              presentation.tone === "failed" && SUBAGENT_TONE_TEXT_CLASS.failed,
-            )}
-          >
-            {presentation.detail}
-          </Text>
-        ) : null
+        <>
+          {presentation.detail ? (
+            <Text
+              textRole="label"
+              numberOfLines={3}
+              className={cn(
+                "text-foreground-muted",
+                presentation.tone === "failed" && SUBAGENT_TONE_TEXT_CLASS.failed,
+              )}
+            >
+              {presentation.detail}
+            </Text>
+          ) : null}
+          <QuietSidekickNotice environmentId={tree.environmentId} row={row} />
+        </>
       }
       onPress={target === null ? undefined : () => tree.onOpen(target, displaySubagent.title)}
       accessibilityHint={

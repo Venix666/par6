@@ -119,7 +119,10 @@ function ApprovalCard({
           </Button>
         </div>
       </div>
-      <p className="text-sm font-medium text-foreground" dir={textDirection(approval.summary)}>
+      <p
+        className="max-h-32 overflow-y-auto text-sm font-medium break-all text-foreground"
+        dir={textDirection(approval.summary)}
+      >
         {approval.summary}
       </p>
       {appDetail.length > 0 ? (
@@ -235,7 +238,15 @@ function EnvironmentComputerUseStatus({
                     <T>All apps allowed</T>
                   </Badge>
                 ) : null}
-                <Kbd variant="outline">{state.emergencyStopShortcut}</Kbd>
+                {state.emergencyStopUnavailable ? (
+                  <Badge variant="warning" size="sm">
+                    <T>
+                      <Var>{state.emergencyStopShortcut}</Var> is not working. Use Stop.
+                    </T>
+                  </Badge>
+                ) : (
+                  <Kbd variant="outline">{state.emergencyStopShortcut}</Kbd>
+                )}
               </div>
               <p className="truncate text-xs text-muted-foreground">
                 {activeController.currentApp !== null && activeController.currentApp.length > 0 ? (

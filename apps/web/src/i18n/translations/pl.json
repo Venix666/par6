@@ -22896,6 +22896,13 @@
   "c23c1f8ee3808edb": "Zezwól",
   "c57937496ff7b39a": "Agent steruje Twoim komputerem",
   "47b7f015bdd220f4": "Wszystkie aplikacje dozwolone",
+  "e3e2e1b2698a5b77": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " nie działa. Użyj przycisku Zatrzymaj."
+  ],
   "bb54549f70c0fa56": [
     {
       "i": 1,
@@ -26932,5 +26939,20 @@
       "i": 3,
       "v": "v"
     }
-  ]
+  ],
+  "6ed4230b6496ea81": "Limit wywołań narzędzi na zadanie pomocnika",
+  "e14797788503d876": "Wyłącz limit wywołań narzędzi",
+  "986d122ef5558c2e": "Limit wydatków na pomocnika w dolarach amerykańskich",
+  "facbeb2c60c630b8": "Wyłącz limit wydatków",
+  "586c42f8b234b03e": "Maksymalna głębokość pomocników",
+  "95d8b80efcd8de94": "Wyłącz limit głębokości",
+  "657f62d7b585a446": "Maksymalna liczba jednocześnie działających delegowanych zadań na wątek",
+  "f6045b90d8fcf9ea": "Wyłącz limit działających zadań",
+  "00da578d877427c2": "Limity pomocników",
+  "1c90cd5e00a2eb80": "Zadanie pomocnika, które osiągnie limit wywołań narzędzi lub wydatków, zostaje zatrzymane, a wątek delegujący poznaje powód. Limity głębokości i działających zadań odrzucają nowe delegacje. 0 oznacza brak limitu. Wydatki są szacunkowe, a dla niektórych dostawców nieznane.",
+  "2797f6f8c57b5a46": "pomocnik limit pułap budżet wydatki koszt kroki wywołania narzędzi wymknięcie",
+  "eac5a7ecccae659b": ["Brak aktywności od ", ["time"]],
+  "cfed2a9a4d249a68": ["Ponów subagenta ", ["threadTitle"]],
+  "05586ecec358d8b9": "Nie udało się ponowić subagenta",
+  "1f6ef48c243d7dcf": "Ponów subagenta"
 }

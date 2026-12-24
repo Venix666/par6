@@ -6,6 +6,16 @@ name: Fork Windows installer
 
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish this build as a public release that Par6 updates to
+        type: boolean
+        default: false
+  push:
+    branches: [fork/main]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
   pull_request:
     branches: [fork/main]
     paths-ignore:
@@ -50,6 +60,8 @@ jobs:
         env:
           T3CODE_DESKTOP_UNTRUSTED_BUNDLE: "true"
           PAR6_BUILD: ${{ github.event.pull_request.head.sha || github.sha }}
+          # No electron-updater feed: this repo's releases hold portable Par6 only.
+          T3CODE_DESKTOP_UPDATE_REPOSITORY: none
         run: node scripts/build-desktop-artifact.ts --platform win --target nsis --arch x64 --verbose --keep-stage
 
       - name: List packaged files
@@ -75,6 +87,18 @@ jobs:
           if ($exe.Count -ne 1) { throw "expected one app executable, found $($exe.Count)" }
           Rename-Item $exe[0].FullName 'Par6.exe'
           New-Item -ItemType File release/portable/par6-portable | Out-Null
+          Copy-Item apps/desktop/portable/apply-update.ps1 release/portable
+          @{ build = [int]$env:GITHUB_RUN_NUMBER; commit = $env:PAR6_COMMIT } |
+            ConvertTo-Json -Compress | Set-Content -Encoding Ascii release/portable/par6-build.json
+        env:
+          PAR6_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Check the update swap
+        shell: pwsh
+        run: |
+          ./apps/desktop/portable/test-apply-update.ps1 -Build release/portable
+          vp test run apps/desktop/src/updates/PortableUpdater.test.ts
+          if ($LASTEXITCODE) { throw 'updater tests failed' }
 
       - name: Upload portable build
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -93,3 +117,41 @@ jobs:
             release/*.blockmap
           if-no-files-found: error
           retention-days: 14
+
+  # Publishing is public, so it is opt-in: the PAR6_PUBLISH_RELEASES repository
+  # variable for every fork/main push, or the box on a manual run.
+  publish:
+    name: Publish Par6 update
+    needs: build
+    if: >-
+      github.ref == 'refs/heads/fork/main' &&
+      ((github.event_name == 'push' && vars.PAR6_PUBLISH_RELEASES == 'true') || inputs.publish)
+    runs-on: windows-2025
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - name: Download portable build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: par6-windows-x64-portable
+          path: release/portable
+
+      - name: Publish release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $zip = 'release/Par6-win-x64.zip'
+          tar.exe -a -cf $zip -C release/portable .
+          if ($LASTEXITCODE) { throw 'zip failed' }
+          $build = [int](Get-Content release/portable/par6-build.json -Raw | ConvertFrom-Json).build
+          @{
+            build = $build
+            size = (Get-Item $zip).Length
+            sha256 = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          } | ConvertTo-Json -Compress | Set-Content -Encoding Ascii release/par6-update.json
+          gh release create "par6-build-$build" $zip release/par6-update.json `
+            --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA `
+            --title "Par6 build $build" --notes "Portable Par6 from $env:GITHUB_SHA." --latest
+          if ($LASTEXITCODE) { throw 'release failed' }

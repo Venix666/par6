@@ -336,7 +336,7 @@ function createBaseUpdateState(
 ): DesktopUpdateState {
   const canCheck = Option.isNone(disabledReason);
   return {
-    ...createInitialDesktopUpdateState(environment.appVersion, environment.runtimeInfo, channel),
+    ...createInitialDesktopUpdateState(environment.updateVersion, environment.runtimeInfo, channel),
     enabled: canCheck && !manualInstall,
     status: canCheck ? "idle" : "disabled",
     message: Option.getOrNull(disabledReason),
@@ -450,7 +450,7 @@ export const make = Effect.gen(function* () {
   const releaseFloorRef = yield* Ref.make(Option.none<string>());
   const updateStateRef = yield* Ref.make<DesktopUpdateState>(
     createInitialDesktopUpdateState(
-      environment.appVersion,
+      environment.updateVersion,
       environment.runtimeInfo,
       environment.defaultDesktopSettings.updateChannel,
     ),
@@ -536,8 +536,10 @@ export const make = Effect.gen(function* () {
         isDebPackage,
         manualInstall,
         disabledByEnv: config.disableAutoUpdate,
-        hasUpdateFeedConfig:
-          Option.isSome(appUpdateYmlConfig) || mockUpdates || policy.feedUrl !== undefined,
+        // Portable Par6 has its own feed, and none when a policy names another source.
+        hasUpdateFeedConfig: environment.isPortable
+          ? policy.feedUrl === undefined
+          : Option.isSome(appUpdateYmlConfig) || mockUpdates || policy.feedUrl !== undefined,
       }),
     );
   });
@@ -1015,7 +1017,7 @@ export const make = Effect.gen(function* () {
     DateTime.now.pipe(
       Effect.flatMap((now) =>
         encodeInstallRecord({
-          fromVersion: environment.appVersion,
+          fromVersion: environment.updateVersion,
           targetVersion,
           startedAt: DateTime.toEpochMillis(now),
         }),
@@ -1034,7 +1036,7 @@ export const make = Effect.gen(function* () {
       .readFileString(installRecordPath)
       .pipe(Effect.flatMap(decodeInstallRecord), Effect.option);
     const version = Option.flatMap(record, (value) =>
-      Option.fromNullishOr(resolveNotAppliedInstallVersion(value, environment.appVersion)),
+      Option.fromNullishOr(resolveNotAppliedInstallVersion(value, environment.updateVersion)),
     );
     if (Option.isNone(record) || Option.isNone(version)) {
       yield* removeInstallRecord;
