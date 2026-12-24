@@ -49,6 +49,7 @@ jobs:
       - name: Build installer
         env:
           T3CODE_DESKTOP_UNTRUSTED_BUNDLE: "true"
+          PAR6_BUILD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: node scripts/build-desktop-artifact.ts --platform win --target nsis --arch x64 --verbose --keep-stage
 
       - name: List packaged files

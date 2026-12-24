@@ -714,4 +714,35 @@ describe("ComputerUseService", () => {
       ]);
     }),
   );
+
+  it.effect("skips app prompts, but not sensitive ones, once allowed for the thread", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness();
+      const caller = makeCaller();
+
+      const openFiber = yield* Effect.forkChild(
+        harness.service.openApp(caller, { app: "notepad.exe" }),
+      );
+      const first = yield* harness.awaitNextApproval();
+      yield* harness.service.respondApproval({
+        requestId: first.id,
+        approved: true,
+        allowThread: true,
+      });
+      yield* Fiber.join(openFiber);
+      yield* harness.service.openApp(caller, { app: "mspaint.exe" });
+      yield* harness.service.openApp(caller, { app: "notepad.exe" });
+
+      const sensitive = yield* Effect.forkChild(
+        harness.service.pressKeys(caller, { keys: ["shift", "delete"] }),
+      );
+      yield* harness.denyNext("sensitive_action");
+      yield* Effect.flip(Fiber.join(sensitive));
+
+      yield* harness.service.emergencyStop();
+      const after = yield* Effect.forkChild(harness.service.listDisplays(caller, {}));
+      yield* harness.denyNext("initial_control");
+      expect((yield* Effect.flip(Fiber.join(after))).code).toBe("approval_denied");
+    }),
+  );
 });

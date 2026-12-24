@@ -405,7 +405,7 @@ const makeWindowsDriver = Effect.gen(function* () {
       // Typing is paced per character, so long text needs more than the default deadline.
       const perCharacterMs = Math.max(input.delayMs, 10) + 20;
       const timeoutMs = WORKER_RPC_TIMEOUT_MS + input.text.length * perCharacterMs;
-      yield* callWorker(client, "typeText", input, timeoutMs);
+      return yield* callWorker<{ readonly pasted: boolean }>(client, "typeText", input, timeoutMs);
     }),
     pressKeys: Effect.fnUntraced(function* (input) {
       yield* callWorker(client, "pressKeys", input);

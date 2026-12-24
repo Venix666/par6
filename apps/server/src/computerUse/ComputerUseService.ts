@@ -48,6 +48,9 @@ import {
   type ScreenshotTransform,
 } from "./CoordinateMapper.ts";
 
+declare const __PAR6_BUILD__: string | undefined;
+const BUILD = typeof __PAR6_BUILD__ === "string" && __PAR6_BUILD__ ? __PAR6_BUILD__ : "dev";
+
 const DEFAULT_APPROVAL_TIMEOUT = Duration.seconds(120);
 
 const SENSITIVE_TITLE_PATTERNS: ReadonlyArray<{
@@ -123,6 +126,8 @@ interface PendingApprovalEntry {
 interface InternalState {
   readonly activeController: ComputerUseActiveController | null;
   readonly approvedThreads: ReadonlySet<ThreadId>;
+  /** Threads the user allowed to use any app without further app prompts. */
+  readonly allAppsThreads: ReadonlySet<ThreadId>;
   readonly approvedAppsByThread: ReadonlyMap<ThreadId, ReadonlySet<string>>;
   readonly lastTransformByThread: ReadonlyMap<ThreadId, ScreenshotTransform>;
   /** Executable each thread last opened, focused or clicked; keyboard input must go there. */
@@ -137,6 +142,7 @@ interface InternalState {
 const INITIAL_STATE: InternalState = {
   activeController: null,
   approvedThreads: new Set(),
+  allAppsThreads: new Set(),
   approvedAppsByThread: new Map(),
   lastTransformByThread: new Map(),
   targetAppByThread: new Map(),
@@ -208,6 +214,7 @@ export class ComputerUseService extends Context.Service<
     readonly respondApproval: (input: {
       readonly requestId: string;
       readonly approved: boolean;
+      readonly allowThread?: boolean | undefined;
     }) => Effect.Effect<ComputerUseState, ComputerUseError>;
     readonly releaseControl: (threadId?: ThreadId) => Effect.Effect<ComputerUseState>;
     readonly clearThreadState: (threadId: ThreadId) => Effect.Effect<void>;
@@ -296,7 +303,11 @@ const make = Effect.fn("ComputerUseService.make")(function* (
       emergencyStopShortcut: settings.emergencyStopShortcut,
       supported: driver.supported,
       unsupportedReason: driver.unsupportedReason,
-      activeController: internal.activeController,
+      activeController: internal.activeController && {
+        ...internal.activeController,
+        allAppsAllowed: internal.allAppsThreads.has(internal.activeController.threadId),
+      },
+      build: BUILD,
       pendingApprovals: Array.from(internal.pendingApprovals.values(), (entry) => entry.request),
       lastEmergencyStopAt: internal.lastEmergencyStopAt,
       lastEmergencyStopReason: internal.lastEmergencyStopReason,
@@ -334,6 +345,7 @@ const make = Effect.fn("ComputerUseService.make")(function* (
         ...current,
         activeController: null,
         approvedThreads: new Set(),
+        allAppsThreads: new Set(),
         approvedAppsByThread: new Map(),
         lastTransformByThread: new Map(),
         targetAppByThread: new Map(),
@@ -572,7 +584,7 @@ const make = Effect.fn("ComputerUseService.make")(function* (
     if (!normalized) return;
     const current = yield* Ref.get(stateRef);
     const threadApps = current.approvedAppsByThread.get(caller.threadId);
-    if (threadApps?.has(normalized)) {
+    if (current.allAppsThreads.has(caller.threadId) || threadApps?.has(normalized)) {
       yield* Ref.update(stateRef, (state) =>
         state.activeController?.threadId === caller.threadId
           ? {
@@ -768,6 +780,8 @@ const make = Effect.fn("ComputerUseService.make")(function* (
       const releasedController = state.activeController?.threadId === threadId;
       const nextApprovedThreads = new Set(state.approvedThreads);
       nextApprovedThreads.delete(threadId);
+      const nextAllApps = new Set(state.allAppsThreads);
+      nextAllApps.delete(threadId);
       const nextApps = new Map(state.approvedAppsByThread);
       nextApps.delete(threadId);
       const nextTransforms = new Map(state.lastTransformByThread);
@@ -788,6 +802,7 @@ const make = Effect.fn("ComputerUseService.make")(function* (
           ...state,
           activeController: releasedController ? null : state.activeController,
           approvedThreads: nextApprovedThreads,
+          allAppsThreads: nextAllApps,
           approvedAppsByThread: nextApps,
           lastTransformByThread: nextTransforms,
           targetAppByThread: nextTargets,
@@ -808,13 +823,26 @@ const make = Effect.fn("ComputerUseService.make")(function* (
   const respondApproval = Effect.fn("ComputerUseService.respondApproval")(function* (input: {
     readonly requestId: string;
     readonly approved: boolean;
+    readonly allowThread?: boolean | undefined;
   }) {
     const entry = yield* Ref.modify(stateRef, (state) => {
       const found = state.pendingApprovals.get(input.requestId);
       if (!found) return [undefined, state] as const;
       const nextPending = new Map(state.pendingApprovals);
       nextPending.delete(input.requestId);
-      return [found, { ...state, pendingApprovals: nextPending }] as const;
+      // Sensitive actions are confirmed one by one, whatever was allowed before.
+      const allowThread =
+        input.approved && input.allowThread && found.request.kind !== "sensitive_action";
+      return [
+        found,
+        {
+          ...state,
+          pendingApprovals: nextPending,
+          allAppsThreads: allowThread
+            ? new Set(state.allAppsThreads).add(found.request.threadId)
+            : state.allAppsThreads,
+        },
+      ] as const;
     });
     if (!entry) {
       return yield* new ComputerUseError({
@@ -832,7 +860,12 @@ const make = Effect.fn("ComputerUseService.make")(function* (
     Effect.gen(function* () {
       if (!nextSettings.enableComputerUse) {
         const current = yield* Ref.get(stateRef);
-        if (current.activeController !== null || current.pendingApprovals.size > 0) {
+        // Also ends grants left over from a released thread.
+        if (
+          current.activeController !== null ||
+          current.pendingApprovals.size > 0 ||
+          current.approvedThreads.size > 0
+        ) {
           yield* emergencyStop("Computer use was turned off in Settings.");
         } else {
           yield* publishState();
@@ -1009,7 +1042,7 @@ const make = Effect.fn("ComputerUseService.make")(function* (
       const win = yield* inspectAndAuthorizeForeground(caller, "computer_type_text", {
         explicitConfirmation: input.requiresConfirmation,
       });
-      yield* withInputSafety(
+      const { pasted } = yield* withInputSafety(
         epoch,
         driver.typeText({
           text: input.text,
@@ -1017,7 +1050,11 @@ const make = Effect.fn("ComputerUseService.make")(function* (
           expectedProcessId: win?.processId,
         }),
       );
-      return { ok: true, detail: `Typed ${input.text.length} character(s).` };
+      const method = pasted ? "clipboard paste" : "key events";
+      return {
+        ok: true,
+        detail: `Typed ${input.text.length} character(s) by ${method} (build ${BUILD}).`,
+      };
     }),
 
     pressKeys: Effect.fn("ComputerUseService.pressKeys")(function* (caller, input) {

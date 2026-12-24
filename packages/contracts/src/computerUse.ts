@@ -75,6 +75,8 @@ export const ComputerUseActiveController = Schema.Struct({
   acquiredAt: IsoDateTime,
   lastActionAt: IsoDateTime,
   currentApp: Schema.NullOr(Schema.String),
+  /** The user allowed every app for the rest of this thread. */
+  allAppsAllowed: Schema.optional(Schema.Boolean),
   lastToolName: Schema.NullOr(Schema.String),
 });
 export type ComputerUseActiveController = typeof ComputerUseActiveController.Type;
@@ -89,6 +91,8 @@ export const ComputerUseState = Schema.Struct({
   pendingApprovals: Schema.Array(ComputerUseApprovalRequest),
   lastEmergencyStopAt: Schema.NullOr(IsoDateTime),
   lastEmergencyStopReason: Schema.NullOr(Schema.String),
+  /** Short commit of the server build, so two builds of one version can be told apart. */
+  build: Schema.optional(Schema.String),
 });
 export type ComputerUseState = typeof ComputerUseState.Type;
 
@@ -100,6 +104,8 @@ export type ComputerUseEmergencyStopInput = typeof ComputerUseEmergencyStopInput
 export const ComputerUseRespondApprovalInput = Schema.Struct({
   requestId: TrimmedNonEmptyString,
   approved: Schema.Boolean,
+  /** With `approved`, skip first-control and new-app prompts for the rest of the thread. */
+  allowThread: Schema.optional(Schema.Boolean),
 });
 export type ComputerUseRespondApprovalInput = typeof ComputerUseRespondApprovalInput.Type;
 

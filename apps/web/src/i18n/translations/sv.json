@@ -15667,6 +15667,13 @@
   "621021b6869e6327": "Återställ kortkommandot för nödstopp till standard",
   "1ee1ec5c6f9c79b9": "Kortkommando för nödstopp",
   "dce5f7209e944955": "Datoranvändning är inte tillgänglig på den här värden",
+  "deb30f01a0c4c128": [
+    "Bygge för datorstyrning: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "4e02b2e51c7b4230": [
     "Globalt kortkommando för att omedelbart stoppa agentens datorstyrning. Standard:",
     " ",
@@ -15698,6 +15705,7 @@
     ". Godkänn bara om enheten framför dig visar den här koden."
   ],
   "7c5eb60743d53f71": "Neka",
+  "b5b9e8d29fb1edfc": "Tillåt för den här tråden",
   "4fc92c62a4361578": [
     "Betrodd sedan",
     " ",
@@ -21103,6 +21111,7 @@
   "d0eb90f0a42166b7": "Tillåt inte",
   "c23c1f8ee3808edb": "Tillåt",
   "c57937496ff7b39a": "Agenten styr din dator",
+  "47b7f015bdd220f4": "Alla appar tillåtna",
   "bb54549f70c0fa56": [
     {
       "i": 1,

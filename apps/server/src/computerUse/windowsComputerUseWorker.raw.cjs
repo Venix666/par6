@@ -1522,7 +1522,7 @@ async function typeText({ text, delayMs, expectedProcessId }, startGen) {
     }
     await sleepAbortable(delay, startGen);
   }
-  return { ok: true };
+  return { pasted: pasted > 0 };
 }
 
 async function pressKeys({ keys, holdMs, expectedProcessId }, startGen) {
