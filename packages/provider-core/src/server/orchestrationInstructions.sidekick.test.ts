@@ -23,7 +23,8 @@ it("sends the playbook on enable, change and a fresh context, and the off text o
 it("tells a per-request sidekick's lead to batch, and fits one Codex instruction entry", () => {
   assert.include(sidekickInstructions(copilot), "billed per request");
   assert.notInclude(sidekickInstructions(luna), "billed per request");
-  assert.isBelow(new TextEncoder().encode(sidekickInstructions(copilot)).length, 4_000);
+  const allOn = { ...copilot, goalBriefs: true, reuse: true, flagAssumptions: true };
+  assert.isBelow(new TextEncoder().encode(sidekickInstructions(allOn)).length, 4_000);
 });
 
 it("adds only the sidekick change to an ACP prompt whose other instructions were sent", () => {

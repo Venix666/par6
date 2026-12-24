@@ -55,6 +55,7 @@ import {
 import { ProjectActionsSettings } from "./ProjectActionsSettings";
 import { ProjectDefaultsSettings } from "./ProjectDefaultsSettings";
 import { SidekickChainSettings } from "./SidekickChainSettings";
+import { SidekickDelegationSettings } from "./SidekickDelegationSettings";
 import { SidekickLimitSettings } from "./SidekickLimitSettings";
 import { SpecModeSettings } from "./SpecModeSettings";
 import { ProjectRepositoriesSettings } from "./ProjectRepositoriesSettings";
@@ -721,6 +722,7 @@ function ProjectDetail({
         <ProjectDefaultsSettings category="project" />
         <SpecModeSettings />
         <SidekickChainSettings />
+        <SidekickDelegationSettings />
         <SidekickLimitSettings />
         <ProjectActionsSettings />
         <ProjectRepositoriesSettings members={group.memberProjects} />

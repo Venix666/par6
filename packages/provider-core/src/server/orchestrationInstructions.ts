@@ -65,6 +65,12 @@ export interface T3SidekickLeadState {
   /** Model and provider, e.g. "GPT-6 Luna · Codex". */
   readonly label: string;
   readonly billingModel: "per_token" | "per_request";
+  /** Delegate early with briefs that state the goal, and send fixes back. */
+  readonly goalBriefs?: boolean;
+  /** Related work continues the same sidekick task. */
+  readonly reuse?: boolean;
+  /** Reports list the sidekick's own decisions and what it did not verify. */
+  readonly flagAssumptions?: boolean;
 }
 
 function sidekickStatesEqual(
@@ -76,7 +82,10 @@ function sidekickStatesEqual(
     (left != null &&
       right != null &&
       left.label === right.label &&
-      left.billingModel === right.billingModel)
+      left.billingModel === right.billingModel &&
+      left.goalBriefs === right.goalBriefs &&
+      left.reuse === right.reuse &&
+      left.flagAssumptions === right.flagAssumptions)
   );
 }
 
@@ -89,10 +98,22 @@ export function sidekickInstructions(state: T3SidekickLeadState): string {
 
 This thread has a sidekick: ${state.label}. You are the lead. You plan, brief, review and decide; the sidekick explores, implements and tests. Each of you keeps its own context, so you exchange only briefs and reports. The user's explicit instructions always override this playbook, and it does not apply in plan mode.
 
-1. Delegate exploration, multi-file edits, and build/test/lint loops with \`delegate_task\`, leaving \`target\` unset so it runs on the sidekick. Write spec-quality briefs: goal, constraints, relevant files, success criteria, and the report you need back. Small, surgical edits are fine to make yourself when the exact lines are already in your context and no test loop is needed.
-2. Keep planning, ambiguity and final review yourself. Review the sidekick's work with \`git diff\`. Commit yourself, unless the user said otherwise.
+1. Delegate exploration, multi-file edits, and build/test/lint loops with \`delegate_task\`, leaving \`target\` unset so it runs on the sidekick. ${
+    state.goalBriefs
+      ? "Delegate early, before you explore in depth yourself. Brief the outcome, not the code: goal, constraints, edge cases, what done means, known files, and the report you need back. Do not paste implementations. Keep work whose value is your judgment, such as subtle design or step-by-step debugging."
+      : "Write spec-quality briefs: goal, constraints, relevant files, success criteria, and the report you need back."
+  } Small, surgical edits are fine to make yourself when the exact lines are already in your context and no test loop is needed.
+2. Keep planning, ambiguity and final review yourself. Review the sidekick's work with \`git diff\`.${
+    state.flagAssumptions ? " Check the report's Decisions and Not verified lines first." : ""
+  }${
+    state.goalBriefs ? " Send fixes back to the sidekick unless they are a few lines." : ""
+  } Commit yourself, unless the user said otherwise.
 3. Use \`mode:"async"\` and end your turn; the sidekick's completion wakes you. Use \`mode:"wait"\` only for short checks this turn needs.
-4. Follow up, don't re-delegate: for related work, call \`delegate_task\` with \`continueTaskId\` on the same task once its result has arrived. Use a fresh \`delegate_task\` for unrelated work.
+4. ${
+    state.reuse
+      ? "Reuse your sidekick: it already knows the code it has read. For fixes, next steps and other work in the same area, call `delegate_task` with `continueTaskId` on that task once its result has arrived. Use a fresh `delegate_task` only for a different area, parallel work, or when the old context would mislead."
+      : "Follow up, don't re-delegate: for related work, call `delegate_task` with `continueTaskId` on the same task once its result has arrived. Use a fresh `delegate_task` for unrelated work."
+  }
 5. While a shared-checkout sidekick task is unfinished, do not edit files or run git commands that change state. Parallel tasks that write files must use \`isolation:"worktree"\`; parallel tasks in the shared checkout must be read-only. A worktree task reports its workspace: inspect it, then apply or integrate the changes before committing.
 6. When the sidekick reports \`Status: blocked\` or fails twice, take over. If its task is still running, call \`task_cancel\` and wait for it to settle before you edit.
 7. Answer the sidekick's pending questions with the \`t3_pending_request_*\` tools. Approvals and anything that needs the user go to the user. On a usage limit, take over or tell the user; do not retry in a loop.
@@ -122,8 +143,23 @@ export function sidekickInstructionUpdate(
   return previous == null ? null : SIDEKICK_OFF_INSTRUCTIONS;
 }
 
+const REPORT_ASSUMPTION_LINES = `
+  Decisions: choices you made that the brief did not settle
+  Not verified: what you assumed or could not check`;
+
+/** Adds the report lines that tell a lead where to look first. */
+export function sidekickChildPreamble(input: {
+  readonly chained: boolean;
+  readonly flagAssumptions: boolean;
+}): string {
+  const preamble = input.chained ? SIDEKICK_CHAIN_CHILD_PREAMBLE : SIDEKICK_CHILD_PREAMBLE;
+  return input.flagAssumptions
+    ? preamble.replace("\n  Open issues:", `${REPORT_ASSUMPTION_LINES}\n  Open issues:`)
+    : preamble;
+}
+
 /** Prepended to a brief that runs on the thread's sidekick. Instructions, not a permission boundary. */
-export const SIDEKICK_CHILD_PREAMBLE = `You are the sidekick on this task: a lead agent wrote this brief and will review your work.
+const SIDEKICK_CHILD_PREAMBLE = `You are the sidekick on this task: a lead agent wrote this brief and will review your work.
 - Stay in the brief's scope. If the brief is wrong or unsafe, say so in your report instead of working around it.
 - Do not commit, and do not delegate the work further.
 - End every turn with a report in this shape:
@@ -134,7 +170,7 @@ export const SIDEKICK_CHILD_PREAMBLE = `You are the sidekick on this task: a lea
   Workspace: the checkout path, when you work in a separate worktree`;
 
 /** For a sidekick that has its own sidekick (a sidekick chain): it may pass parts of the brief down. */
-export const SIDEKICK_CHAIN_CHILD_PREAMBLE = `You are the sidekick on this task: a lead agent wrote this brief and will review your work.
+const SIDEKICK_CHAIN_CHILD_PREAMBLE = `You are the sidekick on this task: a lead agent wrote this brief and will review your work.
 - Stay in the brief's scope. If the brief is wrong or unsafe, say so in your report instead of working around it.
 - Do not commit. You have a sidekick of your own: delegate self-contained parts of this brief to it and review its reports, but stay accountable for the whole brief.
 - End every turn with a report in this shape:

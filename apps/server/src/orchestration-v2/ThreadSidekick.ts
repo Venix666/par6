@@ -9,6 +9,7 @@ import {
   sidekickModelLabel,
   sidekickSelectionProblem,
 } from "@t3tools/contracts";
+import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import type { T3SidekickLeadState } from "@t3tools/provider-core/server/orchestrationInstructions";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -137,9 +138,18 @@ const make = Effect.gen(function* () {
     status,
     leadStateForTurn: Effect.fn("ThreadSidekick.leadStateForTurn")(function* (thread) {
       const current = yield* status(thread);
-      return current === null || current.inactiveReason !== null
-        ? null
-        : { label: current.label, billingModel: current.billingModel };
+      if (current === null || current.inactiveReason !== null) return null;
+      const settings = resolveProjectSettings(
+        yield* serverSettings.getSettings.pipe(Effect.orDie),
+        thread.projectId,
+      ).settings;
+      return {
+        label: current.label,
+        billingModel: current.billingModel,
+        goalBriefs: settings.sidekickGoalBriefs,
+        reuse: settings.sidekickReuse,
+        flagAssumptions: settings.sidekickFlagAssumptions,
+      };
     }),
   });
 });

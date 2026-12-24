@@ -1325,6 +1325,10 @@ export const PROJECT_SCOPED_SERVER_SETTING_KEYS = [
   "sidekickMaxCostUsd",
   "sidekickMaxDepth",
   "sidekickMaxRunning",
+  "sidekickGoalBriefs",
+  "sidekickShareRequest",
+  "sidekickReuse",
+  "sidekickFlagAssumptions",
   "sourceControlWritingStyle",
   "removeAgentCreditsOnMerge",
   "branchNamingMode",
@@ -1372,6 +1376,10 @@ export const ProjectSettingsOverrides = Schema.Struct({
   sidekickMaxCostUsd: Schema.optionalKey(SidekickMaxCostUsd),
   sidekickMaxDepth: Schema.optionalKey(SidekickMaxDepth),
   sidekickMaxRunning: Schema.optionalKey(SidekickMaxRunning),
+  sidekickGoalBriefs: Schema.optionalKey(Schema.Boolean),
+  sidekickShareRequest: Schema.optionalKey(Schema.Boolean),
+  sidekickReuse: Schema.optionalKey(Schema.Boolean),
+  sidekickFlagAssumptions: Schema.optionalKey(Schema.Boolean),
   sourceControlWritingStyle: Schema.optionalKey(SourceControlWritingStyleSetting),
   removeAgentCreditsOnMerge: Schema.optionalKey(Schema.Boolean),
   branchNamingMode: Schema.optionalKey(BranchNamingMode),
@@ -1790,6 +1798,11 @@ export const ServerSettings = Schema.Struct({
   sidekickMaxCostUsd: SidekickMaxCostUsd.pipe(Schema.withDecodingDefault(Effect.succeed(0))),
   sidekickMaxDepth: SidekickMaxDepth.pipe(Schema.withDecodingDefault(Effect.succeed(0))),
   sidekickMaxRunning: SidekickMaxRunning.pipe(Schema.withDecodingDefault(Effect.succeed(0))),
+  // How a sidekick lead delegates; each can be turned off per project.
+  sidekickGoalBriefs: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  sidekickShareRequest: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  sidekickReuse: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  sidekickFlagAssumptions: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
 
   pullRequestMergeMethod: Schema.NullOr(PullRequestMergeMethod).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
@@ -2537,6 +2550,10 @@ export const ServerSettingsPatch = Schema.Struct({
   sidekickMaxCostUsd: Schema.optionalKey(SidekickMaxCostUsd),
   sidekickMaxDepth: Schema.optionalKey(SidekickMaxDepth),
   sidekickMaxRunning: Schema.optionalKey(SidekickMaxRunning),
+  sidekickGoalBriefs: Schema.optionalKey(Schema.Boolean),
+  sidekickShareRequest: Schema.optionalKey(Schema.Boolean),
+  sidekickReuse: Schema.optionalKey(Schema.Boolean),
+  sidekickFlagAssumptions: Schema.optionalKey(Schema.Boolean),
   pullRequestMergeMethod: Schema.optionalKey(Schema.NullOr(PullRequestMergeMethod)),
   observability: Schema.optionalKey(
     Schema.Struct({

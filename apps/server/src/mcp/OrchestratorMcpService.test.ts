@@ -4836,6 +4836,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
       options: {
         readonly sidekickEnabled?: boolean;
         readonly settings?: Parameters<typeof ServerSettings.layerTest>[0];
+        readonly userRequest?: string;
       },
       body: (input: {
         readonly service: OrchestratorMcpService.OrchestratorMcpService["Service"];
@@ -4875,7 +4876,12 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
                   getThreadRecords: (threadId) =>
                     Effect.succeed(
                       threadId === parentThreadId
-                        ? withSidekick(parentProjection([runningTask]))
+                        ? ({
+                            ...withSidekick(parentProjection([runningTask])),
+                            ...(options.userRequest === undefined
+                              ? {}
+                              : { messages: [{ createdBy: "user", text: options.userRequest }] }),
+                          } as OrchestrationV2ThreadProjection)
                         : childProjection,
                     ),
                   dispatch: (command) =>
@@ -4916,6 +4922,31 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
           assert.isTrue(messageText.endsWith("Add the parser."));
         }),
       ),
+    );
+
+    it.effect("a sidekick brief quotes the user's request unless the project turned that off", () =>
+      Effect.gen(function* () {
+        for (const share of [true, false]) {
+          yield* run(
+            {
+              userRequest: "Keep the old format working.",
+              settings: { sidekickShareRequest: share },
+            },
+            ({ service, dispatched }) =>
+              Effect.gen(function* () {
+                yield* service.delegateTask(scope, {
+                  task: "Add the parser.",
+                  mode: "async",
+                  clientRequestId: `sidekick-request-${share}`,
+                });
+                const [command] = yield* Ref.get(dispatched);
+                const messageText = String(command?.messageText);
+                assert.equal(messageText.includes("Keep the old format working."), share);
+                assert.notInclude(String(command?.task), "Keep the old format working.");
+              }),
+          );
+        }
+      }),
     );
 
     it.effect("a sidekick task gets the next model of the sidekick chain as its own sidekick", () =>

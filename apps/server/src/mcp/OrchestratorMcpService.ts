@@ -78,10 +78,7 @@ import {
   liveQuestionRequestIds,
   SECRET_REQUEST_UNSAVED_NOTE,
 } from "@t3tools/contracts";
-import {
-  SIDEKICK_CHAIN_CHILD_PREAMBLE,
-  SIDEKICK_CHILD_PREAMBLE,
-} from "@t3tools/provider-core/server/orchestrationInstructions";
+import { sidekickChildPreamble } from "@t3tools/provider-core/server/orchestrationInstructions";
 import { expandAssistantCitationsForProvider } from "@t3tools/shared/assistantCitations";
 import { getProviderOptionCurrentValue, withLegacyUltracodeEffort } from "@t3tools/shared/model";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
@@ -169,6 +166,7 @@ import {
   resolveRuntimeMode,
   runtimeModeRank,
   taskPrompt,
+  withUserRequest,
 } from "./delegatedTaskModes.ts";
 import {
   assertSendableThread,
@@ -1798,6 +1796,33 @@ const make = Effect.gen(function* () {
       );
 
   // Runs on every MCP call, and long threads hold thousands of records; callers need only active runs.
+  // What the user last typed in this thread, for a sidekick brief. Null when the project turned
+  // that off or nothing they wrote is recent. Never blocks a delegation.
+  const userRequestForBrief = Effect.fn("OrchestratorMcpService.userRequestForBrief")(function* (
+    threadId: ThreadId,
+    projectId: ProjectId,
+  ) {
+    const settings = yield* serverSettings.getSettings.pipe(Effect.orElseSucceed(() => null));
+    if (
+      settings === null ||
+      !resolveProjectSettings(settings, projectId).settings.sidekickShareRequest
+    )
+      return null;
+    const records = yield* threadManagement
+      .getThreadRecords(threadId, ["messages"], {
+        messageRoles: ["user"],
+        recentMessageLimit: 20,
+      })
+      .pipe(Effect.orElseSucceed(() => null));
+    const message = records?.messages.findLast(
+      (candidate) =>
+        candidate.createdBy === "user" &&
+        candidate.notification === undefined &&
+        candidate.delegatedCompletion === undefined,
+    );
+    return message?.text ?? null;
+  });
+
   const loadCallerRecords = <K extends "runs">(threadId: ThreadId, fields: ReadonlyArray<K>) =>
     loadThreadRecords(threadId, fields, {
       runStatuses: ThreadManagementService.ACTIVE_RUN_STATUSES,
@@ -2849,7 +2874,16 @@ const make = Effect.gen(function* () {
             requestKey: key,
             operation: "delegate-task-continue",
           }),
-          text: taskPrompt(input),
+          text: withUserRequest(
+            taskPrompt(input),
+            parent.thread.sidekickModelSelection != null &&
+              sameModelSelection(
+                (yield* loadThreadRecords(childThreadId, [])).thread.modelSelection,
+                parent.thread.sidekickModelSelection,
+              )
+              ? yield* userRequestForBrief(scope.thread.threadId, parent.thread.projectId)
+              : null,
+          ),
           attachments: [],
           // Queueing never steers a run the user may have started in the child.
           mode: "queue",
@@ -3752,6 +3786,19 @@ const make = Effect.gen(function* () {
           : null,
         chained.note,
       ].filter((note) => note !== null);
+      const userRequest = runsOnSidekick
+        ? yield* userRequestForBrief(scope.thread.threadId, parent.thread.projectId)
+        : null;
+      const flagAssumptions =
+        runsOnSidekick &&
+        (yield* serverSettings.getSettings.pipe(
+          Effect.map(
+            (settings) =>
+              resolveProjectSettings(settings, parent.thread.projectId).settings
+                .sidekickFlagAssumptions,
+          ),
+          Effect.orElseSucceed(() => true),
+        ));
       const runtimeMode = yield* resolveRuntimeMode(
         parent.thread.runtimeMode,
         input.runtimeMode,
@@ -3864,11 +3911,15 @@ const make = Effect.gen(function* () {
               ...(runsOnSidekick
                 ? {
                     messageText: [
-                      taskPrompt(
-                        input,
-                        childSidekick === null
-                          ? SIDEKICK_CHILD_PREAMBLE
-                          : SIDEKICK_CHAIN_CHILD_PREAMBLE,
+                      withUserRequest(
+                        taskPrompt(
+                          input,
+                          sidekickChildPreamble({
+                            chained: childSidekick !== null,
+                            flagAssumptions,
+                          }),
+                        ),
+                        userRequest,
                       ),
                       ...sidekickNotes,
                     ].join("\n\n"),

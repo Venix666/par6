@@ -62,7 +62,13 @@ it.effect("a usable sidekick reaches the lead's turn with its label", () =>
       modelSelection: lead,
       sidekickModelSelection: sidekick,
     });
-    assert.deepEqual(state, { label: "LUNA · Codex", billingModel: "per_token" });
+    assert.deepEqual(state, {
+      label: "LUNA · Codex",
+      billingModel: "per_token",
+      goalBriefs: true,
+      reuse: true,
+      flagAssumptions: true,
+    });
   }).pipe(
     Effect.provide(
       layer([provider(claude, "claudeAgent", "opus"), provider(codex, "codex", "luna")]),
