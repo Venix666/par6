@@ -28,6 +28,7 @@ import * as ElectronWindow from "../electron/ElectronWindow.ts";
 import * as DesktopUserData from "./DesktopUserData.ts";
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
 import * as DesktopState from "./DesktopState.ts";
+import { withoutProtocolRegistration } from "./DesktopPortable.ts";
 import * as DesktopWebLinks from "./DesktopWebLinks.ts";
 
 declare const __T3CODE_BUILD_CLERK_PUBLISHABLE_KEY__: string | undefined;
@@ -171,11 +172,14 @@ export const make = Effect.gen(function* () {
 
   yield* Effect.acquireRelease(
     Effect.try({
-      try: () =>
-        createDesktopClerkBridge(
-          path.resolve(environment.stateDir, "clerk"),
-          environment.isDevelopment,
-        ),
+      try: () => {
+        const create = () =>
+          createDesktopClerkBridge(
+            path.resolve(environment.stateDir, "clerk"),
+            environment.isDevelopment,
+          );
+        return environment.isPortable ? withoutProtocolRegistration(create) : create();
+      },
       catch: (cause) =>
         new DesktopClerkBridgeInitializationError({
           stateDir: environment.stateDir,
@@ -274,7 +278,7 @@ export const make = Effect.gen(function* () {
 
       // The bridge registers only the renderer scheme. par3:// links need their own
       // registration; Linux registers every scheme through DesktopLinuxUrlHandler.
-      if (environment.platform !== "linux") {
+      if (environment.platform !== "linux" && !environment.isPortable) {
         const rendererScheme = ElectronProtocol.getDesktopScheme(environment.isDevelopment);
         for (const linkScheme of ElectronProtocol.getDesktopLinkSchemes(
           environment.isDevelopment,
@@ -287,7 +291,11 @@ export const make = Effect.gen(function* () {
       // GitHub's "Open in GitHub Copilot app" links open as new-thread drafts, but only while
       // no Copilot app claims them: Par3 never takes another app's scheme. Dev builds stay out
       // so a deleted worktree does not leave a dead handler behind.
-      if (environment.platform !== "linux" && !environment.isDevelopment) {
+      if (
+        environment.platform !== "linux" &&
+        !environment.isDevelopment &&
+        !environment.isPortable
+      ) {
         for (const scheme of COPILOT_APP_LINK_SCHEMES) {
           const owned = yield* electronApp.isDefaultProtocolClient(scheme);
           const handler = yield* electronApp.getApplicationNameForProtocol(`${scheme}://`);

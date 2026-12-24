@@ -42,6 +42,7 @@ import * as DesktopConnectionCatalogStore from "./app/DesktopConnectionCatalogSt
 import * as DesktopClerk from "./app/DesktopClerk.ts";
 import * as DesktopCustomFrontend from "./app/DesktopCustomFrontend.ts";
 import * as DesktopCliCommand from "./app/DesktopCliCommand.ts";
+import { applyPortableMode } from "./app/DesktopPortable.ts";
 import * as DesktopApplicationMenu from "./window/DesktopApplicationMenu.ts";
 import * as DesktopAssets from "./app/DesktopAssets.ts";
 import * as DesktopClockFormat from "./app/DesktopClockFormat.ts";
@@ -93,6 +94,8 @@ if (process.argv.includes("--version")) {
   }
   Electron.app.exit(0);
 }
+
+applyPortableMode(process.env, process.execPath);
 
 const layerDesktopEnvironment = Layer.unwrap(
   Effect.gen(function* () {
