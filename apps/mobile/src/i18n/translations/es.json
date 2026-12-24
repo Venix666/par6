@@ -15263,5 +15263,7 @@
   "347dc19a9e8a851f": "Estado pendiente",
   "70c19b23c2161635": "Abrir en Jira",
   "b4659be7598a254a": "No se puede abrir la issue",
-  "c4431974e2e28c5f": "No se pudo abrir la issue de Jira."
+  "c4431974e2e28c5f": "No se pudo abrir la issue de Jira.",
+  "74d0c9218d502f25": "No se pudo reintentar el agente",
+  "eac5a7ecccae659b": ["Sin actividad desde las ", ["time"]]
 }

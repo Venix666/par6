@@ -79,6 +79,8 @@ Give a thread a sidekick to pair its model with a cheaper one. The thread's own 
 - **Choose a sidekick**: From **Sidekick** next to the model picker, the compact composer menu, **Set sidekick…** in the command palette, or a thread's settings on mobile. Choose **Off** to turn it off. The sidekick must be a different model from the lead, and providers that can't lead a sidekick don't show the control.
 - **Changes**: A change applies to work delegated after it. Tasks already running keep their model, and each delegated task shows the model it ran. When the sidekick's provider is disabled or signed out, it shows as inactive with the reason, and the lead won't delegate to it until you fix or clear it.
 - **Precedence**: Your own instructions in a message always take precedence over the lead's sidekick routine, and plan mode doesn't delegate.
+- **Limits**: In a project's settings, **Sidekick limits** can cap a sidekick task's tool calls or estimated spend, how deep sidekicks delegate, and how many tasks a thread runs at once. All are off by default.
+- **Silent sidekicks**: A running sidekick that shows nothing for 10 minutes is flagged under **Agents**, where you can retry or stop it. Running commands, open questions and approvals don't count.
 - **Costs**: **Usage** breaks down tokens and cost per model, so the lead's and the sidekick's shares appear separately. Copilot bills per request rather than per token, so a pair that uses Copilot can't be measured there; the lead batches its briefs to make fewer requests.
 
 ## Quote an assistant response

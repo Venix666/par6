@@ -74,6 +74,7 @@ import { resolveSubagentRowPresentation } from "./threadAgentsPresentation.ts";
 import { useThreadInspectorPreviewOpener } from "./threadInspectorContext.ts";
 import { ThreadWorkflowGroup } from "./ThreadWorkflowGroup.tsx";
 import { useSubagentStop } from "./useSubagentStop.ts";
+import { QuietSidekickNotice } from "./QuietSidekickNotice.tsx";
 
 type Subagent = OrchestrationV2Subagent;
 
@@ -416,15 +417,18 @@ function AgentRowBody(props: {
         </>
       }
       footer={
-        presentation.detail ? (
-          <Text
-            fontSize={13}
-            color={presentation.tone === "failed" ? theme.closed : theme.muted}
-            numberOfLines={3}
-          >
-            {presentation.detail}
-          </Text>
-        ) : null
+        <>
+          {presentation.detail ? (
+            <Text
+              fontSize={13}
+              color={presentation.tone === "failed" ? theme.closed : theme.muted}
+              numberOfLines={3}
+            >
+              {presentation.detail}
+            </Text>
+          ) : null}
+          <QuietSidekickNotice environmentId={environmentId} row={row} />
+        </>
       }
       onPress={target === null ? undefined : () => tree.onOpen(target, presentation.title)}
       stop={props.stop}

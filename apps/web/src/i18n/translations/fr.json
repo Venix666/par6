@@ -25260,5 +25260,20 @@
       "i": 3,
       "v": "v"
     }
-  ]
+  ],
+  "6ed4230b6496ea81": "Limite d’appels d’outils par tâche de sidekick",
+  "e14797788503d876": "Désactiver la limite d’appels d’outils",
+  "986d122ef5558c2e": "Limite de dépenses par sidekick en dollars américains",
+  "facbeb2c60c630b8": "Désactiver la limite de dépenses",
+  "586c42f8b234b03e": "Profondeur maximale des sidekicks",
+  "95d8b80efcd8de94": "Désactiver la limite de profondeur",
+  "657f62d7b585a446": "Nombre maximal de tâches déléguées en cours par fil",
+  "f6045b90d8fcf9ea": "Désactiver la limite de tâches en cours",
+  "00da578d877427c2": "Limites des sidekicks",
+  "1c90cd5e00a2eb80": "Une tâche de sidekick qui atteint une limite d’appels d’outils ou de dépenses est arrêtée, et le fil qui l’a déléguée en connaît la raison. Les limites de profondeur et de tâches en cours refusent les nouvelles délégations. 0 signifie aucune limite. La dépense est une estimation, inconnue pour certains fournisseurs.",
+  "2797f6f8c57b5a46": "sidekick limite plafond budget dépense coût étapes appels d’outils emballement",
+  "eac5a7ecccae659b": ["Aucune activité depuis ", ["time"]],
+  "cfed2a9a4d249a68": ["Relancer le sous-agent ", ["threadTitle"]],
+  "05586ecec358d8b9": "Impossible de relancer le sous-agent",
+  "1f6ef48c243d7dcf": "Relancer le sous-agent"
 }

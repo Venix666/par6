@@ -86,6 +86,7 @@ import { expandAssistantCitationsForProvider } from "@t3tools/shared/assistantCi
 import { getProviderOptionCurrentValue, withLegacyUltracodeEffort } from "@t3tools/shared/model";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import { runRanAfter } from "@t3tools/shared/orchestrationV2ThreadError";
+import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { resolveModelFavoriteSlug } from "@t3tools/shared/serverSettings";
 import { formatThreadLink } from "@t3tools/shared/threadLinks";
@@ -1728,6 +1729,47 @@ const make = Effect.gen(function* () {
     return next ?? sidekick;
   });
   const secretRequests = yield* SecretRequests.SecretRequests;
+
+  // Parallel delegate_task calls must not all pass the running-children check at once.
+  const delegationLock = yield* KeyedLock.make<ThreadId>();
+  const assertDelegationLimits = Effect.fn("OrchestratorMcpService.assertDelegationLimits")(
+    function* (thread: OrchestrationV2AppThread) {
+      const settings = resolveProjectSettings(
+        yield* serverSettings.getSettings.pipe(Effect.orDie),
+        thread.projectId,
+      ).settings;
+      const { sidekickMaxDepth: maxDepth, sidekickMaxRunning: maxRunning } = settings;
+      if (maxDepth > 0) {
+        let depth = 1;
+        let current = thread;
+        while (
+          depth <= maxDepth &&
+          current.lineage.relationshipToParent === "subagent" &&
+          current.lineage.parentThreadId !== null
+        ) {
+          current = (yield* loadThreadRecords(current.lineage.parentThreadId, [])).thread;
+          depth += 1;
+        }
+        if (depth > maxDepth) {
+          return yield* failure(
+            "invalid_request",
+            `Delegation limit reached: sidekicks may be at most ${maxDepth} deep. Do this work yourself instead of delegating it.`,
+          );
+        }
+      }
+      if (maxRunning > 0) {
+        const { subagents } = yield* loadThreadRecords(thread.id, ["subagents"], {
+          subagentStatuses: ["pending", "running", "waiting"],
+        });
+        if (subagents.filter((task) => task.origin === "app_owned").length >= maxRunning) {
+          return yield* failure(
+            "invalid_request",
+            `Delegation limit reached: this thread already has ${maxRunning} delegated tasks running. Wait for one to finish or cancel one, then delegate again.`,
+          );
+        }
+      }
+    },
+  );
 
   const requireCapability = (scope: McpInvocationScope) =>
     scope.capabilities.has("orchestration")
@@ -3621,6 +3663,16 @@ const make = Effect.gen(function* () {
       const { scope, parent } = yield* loadThreadCaller(callerScope, "delegate_task");
       if (input.continueTaskId !== undefined) {
         const subagents = yield* loadTasks(scope.thread.threadId, [input.continueTaskId]);
+        // Restarting a finished task adds a running child; a running one already counts.
+        if (
+          subagents.some(
+            (task) =>
+              task.id === input.continueTaskId &&
+              !["pending", "running", "waiting"].includes(task.status),
+          )
+        ) {
+          yield* assertDelegationLimits(parent.thread);
+        }
         return yield* continueDelegatedTask(
           scope,
           { thread: parent.thread, subagents },
@@ -3799,7 +3851,7 @@ const make = Effect.gen(function* () {
           // ThreadManagementService.dispatch is the chokepoint for this command
           // type's own enablement check, using the same command id and its
           // receipt-replay exemption, so no separate assert runs here.
-          const result = yield* threadManagement
+          const dispatch = threadManagement
             .dispatch({
               type: "delegated_task.request",
               createdBy: "agent",
@@ -3843,6 +3895,12 @@ const make = Effect.gen(function* () {
                     ),
               ),
             );
+          const result = yield* isRetryOfAcceptedDelegation
+            ? dispatch
+            : delegationLock.withLock(
+                scope.thread.threadId,
+                assertDelegationLimits(parent.thread).pipe(Effect.andThen(dispatch)),
+              );
           const taskEvent = result.storedEvents.find(
             (stored) =>
               stored.event.type === "subagent.updated" &&

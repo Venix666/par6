@@ -1655,6 +1655,14 @@ const SETTINGS_SEARCH_ITEMS = [
     scope: "project-defaults",
   },
   {
+    id: "sidekick-limits",
+    title: msg("Sidekick limits"),
+    to: "/settings/projects",
+    searchTerms: [msg("sidekick limit cap budget spend cost steps tool calls runaway")],
+    environmentOnly: true,
+    scope: "project-defaults",
+  },
+  {
     id: "spec-mode",
     title: msg("Spec mode"),
     to: "/settings/projects",

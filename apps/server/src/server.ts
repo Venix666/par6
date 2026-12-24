@@ -10,6 +10,7 @@ import * as StorageCleanup from "./storageCleanup.ts";
 import * as PullRequestSyncReactor from "./orchestration-v2/PullRequestSyncReactor.ts";
 import * as PullRequestWatchReactor from "./orchestration-v2/PullRequestWatchReactor.ts";
 import * as DelegatedTaskRequestReactor from "./orchestration-v2/DelegatedTaskRequestReactor.ts";
+import * as SidekickWatchdog from "./orchestration-v2/SidekickWatchdog.ts";
 import * as MilestoneHub from "./milestones/MilestoneHub.ts";
 import * as OrchestrationMilestones from "./milestones/OrchestrationMilestones.ts";
 // Effect wraps this raw Node HTTP server after its startup and write-error guards attach.
@@ -870,6 +871,12 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
       yield* (yield* ComputerUseRunReactor.ComputerUseRunReactor).start();
     }),
   ).pipe(Layer.provide(ComputerUseRunReactor.layer), Layer.provide(ProjectionStoreV2.layer)),
+  Layer.effectDiscard(
+    Effect.gen(function* () {
+      const service = yield* SidekickWatchdog.SidekickWatchdog;
+      yield* service.start();
+    }),
+  ).pipe(Layer.provide(SidekickWatchdog.layer), Layer.provide(ProjectionStoreV2.layer)),
   Layer.effectDiscard(
     Effect.gen(function* () {
       yield* (yield* OrchestrationMilestones.OrchestrationMilestones).start();

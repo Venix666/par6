@@ -1219,6 +1219,8 @@ export const OrchestrationV2Subagent = Schema.Struct({
    * thread open; clients show it as waiting.
    */
   parked: Schema.optional(Schema.Literal(true)),
+  /** Set while a running app-owned task has shown no activity: the time of its last one. */
+  quietSince: Schema.optional(Schema.DateTimeUtc),
   progress: Schema.optional(Schema.String),
   workflow: Schema.optional(OrchestrationV2SubagentWorkflow),
   result: Schema.NullOr(Schema.String),
@@ -4302,6 +4304,14 @@ const OrchestrationV2InternalCommand = Schema.Union([
     expected: Schema.NullOr(Schema.Literals(["pending", "departing", "departed", "failed"])),
     handoff: Schema.NullOr(OrchestrationV2ThreadHandoff),
     acceptRequestId: Schema.optional(TurnItemId),
+  }),
+  /** Marks or clears a running task that has gone silent. */
+  Schema.Struct({
+    type: Schema.Literal("delegated_task.quiet"),
+    commandId: CommandId,
+    parentThreadId: ThreadId,
+    taskId: NodeId,
+    quietSince: Schema.NullOr(Schema.DateTimeUtc),
   }),
   /**
    * Records a delegated task that runs in a linked environment: the task, its

@@ -25215,5 +25215,20 @@
       "i": 3,
       "v": "v"
     }
-  ]
+  ],
+  "6ed4230b6496ea81": "Limit für Werkzeugaufrufe pro Sidekick-Aufgabe",
+  "e14797788503d876": "Limit für Werkzeugaufrufe ausschalten",
+  "986d122ef5558c2e": "Ausgabenlimit pro Sidekick in US-Dollar",
+  "facbeb2c60c630b8": "Ausgabenlimit ausschalten",
+  "586c42f8b234b03e": "Maximale Sidekick-Tiefe",
+  "95d8b80efcd8de94": "Tiefenlimit ausschalten",
+  "657f62d7b585a446": "Maximal gleichzeitig laufende delegierte Aufgaben pro Thread",
+  "f6045b90d8fcf9ea": "Limit für laufende Aufgaben ausschalten",
+  "00da578d877427c2": "Sidekick-Limits",
+  "1c90cd5e00a2eb80": "Eine Sidekick-Aufgabe, die ein Limit für Werkzeugaufrufe oder Ausgaben erreicht, wird gestoppt, und der delegierende Thread erfährt den Grund. Tiefen- und Parallelitätslimits lehnen neue Delegierungen ab. 0 bedeutet kein Limit. Ausgaben sind eine Schätzung und bei manchen Anbietern unbekannt.",
+  "2797f6f8c57b5a46": "Sidekick Limit Deckel Budget Ausgaben Kosten Schritte Werkzeugaufrufe außer Kontrolle",
+  "eac5a7ecccae659b": ["Keine Aktivität seit ", ["time"]],
+  "cfed2a9a4d249a68": ["Subagent ", ["threadTitle"], " erneut versuchen"],
+  "05586ecec358d8b9": "Subagent konnte nicht erneut versucht werden",
+  "1f6ef48c243d7dcf": "Subagent erneut versuchen"
 }
