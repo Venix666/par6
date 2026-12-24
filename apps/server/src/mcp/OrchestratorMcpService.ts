@@ -143,6 +143,11 @@ import * as ProjectService from "../project/ProjectService.ts";
 import { invalidOptionSelections } from "../provider/providerOptionSelections.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
+import {
+  exhaustedUsageWindow,
+  firstUsableModel,
+  sidekickFallbackModels,
+} from "@t3tools/shared/usageLimits";
 import * as ThreadSidekick from "../orchestration-v2/ThreadSidekick.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -1682,21 +1687,45 @@ const make = Effect.gen(function* () {
     projectId: ProjectId,
     sidekick: ModelSelection,
   ) {
+    const none = { sidekick: null, note: null };
     const settings = yield* serverSettings.getSettings.pipe(Effect.orElseSucceed(() => null));
-    if (settings === null) return null;
+    if (settings === null) return none;
     const next = nextSidekickInChain(
       resolveProjectSettings(settings, projectId).settings.sidekickChain,
       sidekick,
     );
-    if (next === null || Option.isNone(threadSidekick)) return next;
+    if (next === null || Option.isNone(threadSidekick)) return { sidekick: next, note: null };
     return yield* threadSidekick.value.validate({ projectId, lead: sidekick, sidekick: next }).pipe(
-      Effect.as(next),
-      Effect.catch((error) =>
-        Effect.logWarning(
-          `Sidekick chain stops at ${sidekick.model}: ${next.model} on ${next.instanceId} cannot be its sidekick. ${error.reason}`,
-        ).pipe(Effect.as(null)),
-      ),
+      Effect.as({ sidekick: next, note: null }),
+      Effect.catch((error) => {
+        const note = `Sidekick chain stops at ${sidekick.model}: ${next.model} on ${next.instanceId} cannot be its sidekick. ${error.reason}`;
+        return Effect.logWarning(note).pipe(Effect.as({ sidekick: null, note }));
+      }),
     );
+  });
+  const usableSidekick = Effect.fn("OrchestratorMcpService.usableSidekick")(function* (
+    thread: Pick<OrchestrationV2AppThread, "projectId" | "sidekickModelSelection">,
+    providers: ReadonlyArray<ServerProvider>,
+  ) {
+    const sidekick = thread.sidekickModelSelection ?? null;
+    if (sidekick === null) return null;
+    const settings = yield* serverSettings.getSettings.pipe(Effect.orElseSucceed(() => null));
+    const now = DateTime.toEpochMillis(yield* DateTime.now);
+    const provider = providers.find((entry) => entry.instanceId === sidekick.instanceId);
+    if (settings === null || !exhaustedUsageWindow(provider, now, sidekick.model)) return sidekick;
+    const project = resolveProjectSettings(settings, thread.projectId).settings;
+    const next = firstUsableModel({
+      models: sidekickFallbackModels({
+        chain: project.sidekickChain,
+        fallback: project.fallbackModelSelection,
+        current: sidekick,
+      }),
+      providers,
+      now,
+      settings,
+      projectId: thread.projectId,
+    });
+    return next ?? sidekick;
   });
   const secretRequests = yield* SecretRequests.SecretRequests;
 
@@ -3631,7 +3660,15 @@ const make = Effect.gen(function* () {
       const isRetryOfAcceptedDelegation = yield* threadManagement.hasReceipt(commandId);
       // Only an omitted target means the sidekick; {} or a partial target
       // still inherits from this thread.
-      const defaultTarget = input.target === undefined ? sidekickTarget(parent.thread) : undefined;
+      // A sidekick known to be out of usage is skipped for the next picked model.
+      const sidekick =
+        input.target === undefined
+          ? yield* usableSidekick(parent.thread, providers)
+          : (parent.thread.sidekickModelSelection ?? null);
+      const defaultTarget =
+        input.target === undefined
+          ? sidekickTarget({ sidekickModelSelection: sidekick })
+          : undefined;
       const target = yield* resolveTargetRechecking({
         parent,
         target: input.target ?? defaultTarget,
@@ -3650,11 +3687,19 @@ const make = Effect.gen(function* () {
         ),
       );
       const runsOnSidekick =
-        parent.thread.sidekickModelSelection != null &&
-        sameModelSelection(target.modelSelection, parent.thread.sidekickModelSelection);
-      const childSidekick = runsOnSidekick
+        sidekick != null && sameModelSelection(target.modelSelection, sidekick);
+      const chained = runsOnSidekick
         ? yield* chainedSidekickFor(parent.thread.projectId, target.modelSelection)
-        : null;
+        : { sidekick: null, note: null };
+      const childSidekick = chained.sidekick;
+      const picked = parent.thread.sidekickModelSelection;
+      // Shown in the child thread, so a skipped model or a stopped chain is not only in the log.
+      const sidekickNotes = [
+        runsOnSidekick && picked != null && !sameModelSelection(picked, target.modelSelection)
+          ? `${picked.model} is out of usage, so this task runs on ${target.modelSelection.model}.`
+          : null,
+        chained.note,
+      ].filter((note) => note !== null);
       const runtimeMode = yield* resolveRuntimeMode(
         parent.thread.runtimeMode,
         input.runtimeMode,
@@ -3766,12 +3811,15 @@ const make = Effect.gen(function* () {
               task: taskPrompt(input),
               ...(runsOnSidekick
                 ? {
-                    messageText: taskPrompt(
-                      input,
-                      childSidekick === null
-                        ? SIDEKICK_CHILD_PREAMBLE
-                        : SIDEKICK_CHAIN_CHILD_PREAMBLE,
-                    ),
+                    messageText: [
+                      taskPrompt(
+                        input,
+                        childSidekick === null
+                          ? SIDEKICK_CHILD_PREAMBLE
+                          : SIDEKICK_CHAIN_CHILD_PREAMBLE,
+                      ),
+                      ...sidekickNotes,
+                    ].join("\n\n"),
                   }
                 : {}),
               ...(title === undefined ? {} : { title }),

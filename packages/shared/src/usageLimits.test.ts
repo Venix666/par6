@@ -18,6 +18,7 @@ import {
   collectLimitPools,
   elapsedShare,
   exhaustedUsageWindow,
+  sidekickFallbackModels,
   paceOf,
   paceRemainingPercent,
   usageLimitDisplayPercent,
@@ -1319,5 +1320,21 @@ describe("sameUsageLimitCommandCoverage", () => {
     ];
     expect(sameUsageLimitCommandCoverage(withCodex, withCodexLater)).toBe(true);
     expect(sameUsageLimitCommandCoverage(withCodex, [{ ...base, accounts: [] }])).toBe(false);
+  });
+});
+
+describe("sidekickFallbackModels", () => {
+  const model = (name: string) => ({ instanceId: ProviderInstanceId.make("p"), model: name });
+  const chain = [model("a"), model("b")];
+  const next = (current: string, fallback: string) =>
+    sidekickFallbackModels({ chain, fallback: model(fallback), current: model(current) }).map(
+      (entry) => entry.model,
+    );
+
+  it("only moves forward, ending at the fallback model", () => {
+    expect(next("a", "c")).toEqual(["b", "c"]);
+    expect(next("c", "c")).toEqual([]);
+    expect(next("b", "a")).toEqual([]);
+    expect(next("other", "c")).toEqual(["c"]);
   });
 });

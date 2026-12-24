@@ -17,6 +17,7 @@ import {
   type UsageLimitSourceSnapshot,
   type UsageLimitSourceSnapshots,
 } from "@t3tools/contracts";
+import { sameModelSelection, sidekickSelectionProblem } from "@t3tools/contracts";
 
 import * as DateTime from "effect/DateTime";
 
@@ -186,6 +187,45 @@ export function resolveNewThreadModelSelection(input: {
     selection: input.fallbackSelection,
     fallback: { provider, resetsAt: window.resetsAt ?? null },
   };
+}
+
+/**
+ * The models a sidekick moves through when its own hits a usage limit: the rest of
+ * the sidekick chain, then the fallback model. Only later entries follow, so
+ * repeated switches cannot cycle.
+ */
+export function sidekickFallbackModels(input: {
+  readonly chain: ReadonlyArray<ModelSelection>;
+  readonly fallback: ModelSelection | null;
+  readonly current: Pick<ModelSelection, "instanceId" | "model">;
+}): ReadonlyArray<ModelSelection> {
+  const ordered = [...input.chain, ...(input.fallback ? [input.fallback] : [])].filter(
+    (entry, index, all) => all.findIndex((other) => sameModelSelection(other, entry)) === index,
+  );
+  const index = ordered.findIndex((entry) => sameModelSelection(entry, input.current));
+  if (index >= 0) return ordered.slice(index + 1);
+  return input.fallback ? [input.fallback] : [];
+}
+
+/** The first of `models` that is ready, enabled for the project and not out of usage. */
+export function firstUsableModel(input: {
+  readonly models: ReadonlyArray<ModelSelection>;
+  readonly providers: ReadonlyArray<ServerProvider>;
+  readonly now: number;
+  readonly settings: ServerSettings;
+  readonly projectId: ProjectId;
+}): ModelSelection | null {
+  return (
+    input.models.find((entry) => {
+      const provider = input.providers.find((other) => other.instanceId === entry.instanceId);
+      return (
+        sidekickSelectionProblem({ lead: null, sidekick: entry, providers: input.providers }) ===
+          null &&
+        !exhaustedUsageWindow(provider, input.now, entry.model) &&
+        resolveProjectProviderInstanceEnabled(input.settings, input.projectId, entry.instanceId)
+      );
+    }) ?? null
+  );
 }
 
 export const CHATGPT_USAGE_URL = "https://chatgpt.com/#settings/Usage";
