@@ -244,12 +244,7 @@ const SetClipboardData = user32.func("__stdcall", "SetClipboardData", "void *", 
   "uint32",
   "void *",
 ]);
-const GetClipboardSequenceNumber = user32.func(
-  "__stdcall",
-  "GetClipboardSequenceNumber",
-  "uint32",
-  [],
-);
+const GetClipboardOwner = user32.func("__stdcall", "GetClipboardOwner", "void *", []);
 const RegisterClipboardFormatW = user32.func("__stdcall", "RegisterClipboardFormatW", "uint32", [
   "str16",
 ]);
@@ -1433,13 +1428,11 @@ async function pasteText(text, expectedProcessId, startGen) {
   const owner = CreateWindowExW(0, "STATIC", "", 0, 0, 0, 0, 0, HWND_MESSAGE, null, null, null);
   if (!owner) throw makeWorkerError("driver_error", "Could not prepare the clipboard.");
   let previous = null;
-  let sequence = 0;
   try {
     const data = Buffer.from(`${text.replace(/\n/g, "\r\n")}\0`, "utf16le");
     await withClipboard(owner, () => {
       previous = readClipboard();
       const written = writeClipboard([{ format: CF_UNICODETEXT, data }]);
-      sequence = GetClipboardSequenceNumber();
       if (!written) throw makeWorkerError("driver_error", "Could not write to the clipboard.");
     });
     checkAborted(startGen);
@@ -1454,7 +1447,7 @@ async function pasteText(text, expectedProcessId, startGen) {
         handleSentMessages();
         await withClipboard(owner, () => {
           // Something newer was copied meanwhile; leave it.
-          if (GetClipboardSequenceNumber() === sequence) writeClipboard(previous);
+          if (hwndKey(GetClipboardOwner()) === hwndKey(owner)) writeClipboard(previous);
         });
       }
     } finally {
