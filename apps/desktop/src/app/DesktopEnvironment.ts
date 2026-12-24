@@ -40,6 +40,7 @@ export class DesktopEnvironment extends Context.Service<
     readonly processArch: string;
     readonly isPackaged: boolean;
     readonly isDevelopment: boolean;
+    readonly isPortable: boolean;
     readonly appVersion: string;
     readonly appPath: string;
     readonly resourcesPath: string;
@@ -105,12 +106,14 @@ function resolveDesktopAppStageLabel(input: {
 export function resolveDesktopAppBranding(input: {
   readonly isDevelopment: boolean;
   readonly appVersion: string;
+  readonly isPortable?: boolean;
 }): DesktopAppBranding {
   const stageLabel = resolveDesktopAppStageLabel(input);
+  const baseName = input.isPortable ? "Par6" : APP_BASE_NAME;
   return {
-    baseName: APP_BASE_NAME,
+    baseName,
     stageLabel,
-    displayName: `${APP_BASE_NAME} (${stageLabel})`,
+    displayName: `${baseName} (${stageLabel})`,
   };
 }
 
@@ -174,6 +177,7 @@ const make = Effect.fn("desktop.environment.make")(function* (
   const branding = resolveDesktopAppBranding({
     isDevelopment,
     appVersion: input.appVersion,
+    isPortable: config.portable,
   });
   const displayName = branding.displayName;
   const stateDir = resolveDesktopStateDir({
@@ -195,14 +199,17 @@ const make = Effect.fn("desktop.environment.make")(function* (
     processArch: input.processArch,
     isPackaged: input.isPackaged,
     isDevelopment,
+    isPortable: config.portable,
     appVersion: input.appVersion,
     appPath: input.appPath,
     resourcesPath,
     homeDirectory,
     appDataDirectory,
-    userDataDirectoryOverride: isDevelopment
-      ? Option.getOrUndefined(config.userDataDirectoryOverride)
-      : undefined,
+    userDataDirectoryOverride: config.portable
+      ? path.join(baseDir, "electron")
+      : isDevelopment
+        ? Option.getOrUndefined(config.userDataDirectoryOverride)
+        : undefined,
     baseDir,
     configuredT3Home: config.t3Home,
     stateDir,
@@ -237,7 +244,11 @@ const make = Effect.fn("desktop.environment.make")(function* (
     branding,
     displayName,
     appUserModelId: Option.getOrElse(config.appUserModelIdOverride, () =>
-      isDevelopment ? "com.t3tools.t3code.dev" : "com.t3tools.t3code",
+      config.portable
+        ? "com.par6.portable"
+        : isDevelopment
+          ? "com.t3tools.t3code.dev"
+          : "com.t3tools.t3code",
     ),
     linuxDesktopEntryName: resolveLinuxDesktopEntryName(isDevelopment),
     linuxApplicationsDir,
