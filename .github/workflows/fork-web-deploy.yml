@@ -3,8 +3,8 @@ name: Fork web deploy
 # Builds the hosted web app (app.paritylabs.co.za) and the marketing site
 # (par3.paritylabs.co.za), pushes them to GHCR as ghcr.io/pho3nix90/par3-web and
 # par3-marketing, and rolls them out on the Parity Labs cluster (infra/web/k8s,
-# infra/marketing/k8s). Skipped on upstream, which deploys to Vercel from
-# release.yml.
+# infra/marketing/k8s). Only runs in pho3nix90/par3, which owns those images and
+# secrets: skipped on upstream (Vercel from release.yml) and on other forks.
 #
 
 on:
@@ -23,7 +23,7 @@ permissions:
 jobs:
   deploy:
     name: Build and deploy web
-    if: github.repository_owner != 'pingdotgg'
+    if: github.repository_owner == 'pho3nix90'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment:
@@ -89,7 +89,7 @@ jobs:
 
   marketing:
     name: Build and deploy marketing site
-    if: github.repository_owner != 'pingdotgg'
+    if: github.repository_owner == 'pho3nix90'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     environment:
