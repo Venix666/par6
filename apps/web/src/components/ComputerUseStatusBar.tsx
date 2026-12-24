@@ -10,11 +10,21 @@ import { MonitorIcon, ShieldAlertIcon, SquareIcon } from "lucide-react";
 import { useState } from "react";
 
 import { computerUseEnvironment, useComputerUseState } from "~/state/computerUse";
-import { usePrimaryEnvironment } from "~/state/environments";
+import {
+  useConnectedEnvironmentIds,
+  useEnvironmentLabel,
+  usePrimaryEnvironment,
+} from "~/state/environments";
 import { formatEnvironmentQueryError } from "~/state/query";
 import { useEnvironmentScope } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { textDirection } from "~/textDirection";
+import {
+  approvalPendingKey,
+  hasComputerUseActivity,
+  orderConnectedEnvironmentIds,
+  visibleEnvironmentLabel,
+} from "./ComputerUseStatusBar.logic";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Kbd } from "./ui/kbd";
@@ -33,12 +43,14 @@ function approvalKindLabel(kind: ComputerUseApprovalKind, gt: ReturnType<typeof 
 
 function ApprovalCard({
   environmentId,
+  environmentLabel,
   approval,
   canOperate,
   onRespond,
   pending,
 }: {
   readonly environmentId: EnvironmentId;
+  readonly environmentLabel: string | null;
   readonly approval: ComputerUseApprovalRequest;
   readonly canOperate: boolean;
   readonly onRespond: (environmentId: EnvironmentId, requestId: string, approved: boolean) => void;
@@ -61,6 +73,11 @@ function ApprovalCard({
           <Badge variant="warning" size="sm">
             {approvalKindLabel(approval.kind, gt)}
           </Badge>
+          {environmentLabel !== null ? (
+            <Badge variant="outline" size="sm" dir={textDirection(environmentLabel)}>
+              {environmentLabel}
+            </Badge>
+          ) : null}
           <span
             className="truncate text-xs font-medium text-muted-foreground"
             dir={textDirection(approval.threadTitle)}
@@ -99,14 +116,18 @@ function ApprovalCard({
   );
 }
 
-export function ComputerUseStatusBar() {
+function EnvironmentComputerUseStatus({
+  environmentId,
+  showEnvironmentLabel,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly showEnvironmentLabel: boolean;
+}) {
   const gt = useGT();
   const messages = useMessages();
-  const primaryEnvironment = usePrimaryEnvironment();
-  const environmentId =
-    primaryEnvironment?.connection.phase === "connected" ? primaryEnvironment.environmentId : null;
   const { state } = useComputerUseState(environmentId);
   const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
+  const rawEnvironmentLabel = useEnvironmentLabel(environmentId);
   const emergencyStop = useAtomCommand(computerUseEnvironment.emergencyStop, {
     reportFailure: false,
   });
@@ -116,15 +137,12 @@ export function ComputerUseStatusBar() {
   const [stopping, setStopping] = useState(false);
   const [pendingRequestIds, setPendingRequestIds] = useState<ReadonlySet<string>>(() => new Set());
 
-  if (
-    environmentId === null ||
-    state === null ||
-    (state.activeController === null && state.pendingApprovals.length === 0)
-  ) {
+  if (!hasComputerUseActivity(state)) {
     return null;
   }
 
   const activeController = state.activeController;
+  const environmentLabel = visibleEnvironmentLabel(rawEnvironmentLabel, showEnvironmentLabel);
 
   const handleStop = async () => {
     if (stopping) return;
@@ -148,9 +166,10 @@ export function ComputerUseStatusBar() {
     requestId: string,
     approved: boolean,
   ) => {
+    const pendingKey = approvalPendingKey(targetEnvId, requestId);
     setPendingRequestIds((current) => {
       const next = new Set(current);
-      next.add(requestId);
+      next.add(pendingKey);
       return next;
     });
     const result = await respondApproval({
@@ -159,7 +178,7 @@ export function ComputerUseStatusBar() {
     });
     setPendingRequestIds((current) => {
       const next = new Set(current);
-      next.delete(requestId);
+      next.delete(pendingKey);
       return next;
     });
     if (result._tag === "Failure") {
@@ -176,7 +195,7 @@ export function ComputerUseStatusBar() {
   };
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-3 z-120 flex flex-col items-center gap-2 px-4">
+    <>
       {activeController !== null ? (
         <div
           role="status"
@@ -190,6 +209,11 @@ export function ComputerUseStatusBar() {
                 <span className="text-sm font-semibold text-foreground">
                   <T>Agent is controlling your computer</T>
                 </span>
+                {environmentLabel !== null ? (
+                  <Badge variant="outline" size="sm" dir={textDirection(environmentLabel)}>
+                    {environmentLabel}
+                  </Badge>
+                ) : null}
                 <Kbd variant="outline">{state.emergencyStopShortcut}</Kbd>
               </div>
               <p className="truncate text-xs text-muted-foreground">
@@ -217,16 +241,47 @@ export function ComputerUseStatusBar() {
           </Button>
         </div>
       ) : null}
-      {state.pendingApprovals.map((approval) => (
-        <ApprovalCard
-          key={approval.id}
+      {state.pendingApprovals.map((approval) => {
+        const pendingKey = approvalPendingKey(environmentId, approval.id);
+        return (
+          <ApprovalCard
+            key={pendingKey}
+            environmentId={environmentId}
+            environmentLabel={environmentLabel}
+            approval={approval}
+            canOperate={canOperate}
+            pending={pendingRequestIds.has(pendingKey)}
+            onRespond={(targetEnvId, requestId, approved) =>
+              void handleRespond(targetEnvId, requestId, approved)
+            }
+          />
+        );
+      })}
+    </>
+  );
+}
+
+export function ComputerUseStatusBar() {
+  const connectedEnvironmentIds = useConnectedEnvironmentIds();
+  const primaryEnvironment = usePrimaryEnvironment();
+  const orderedEnvironmentIds = orderConnectedEnvironmentIds(
+    connectedEnvironmentIds,
+    primaryEnvironment?.environmentId ?? null,
+  );
+
+  if (orderedEnvironmentIds.length === 0) {
+    return null;
+  }
+
+  const showEnvironmentLabel = orderedEnvironmentIds.length > 1;
+
+  return (
+    <div className="pointer-events-none fixed inset-x-0 top-3 z-120 flex flex-col items-center gap-2 px-4">
+      {orderedEnvironmentIds.map((environmentId) => (
+        <EnvironmentComputerUseStatus
+          key={environmentId}
           environmentId={environmentId}
-          approval={approval}
-          canOperate={canOperate}
-          pending={pendingRequestIds.has(approval.id)}
-          onRespond={(targetEnvId, requestId, approved) =>
-            void handleRespond(targetEnvId, requestId, approved)
-          }
+          showEnvironmentLabel={showEnvironmentLabel}
         />
       ))}
     </div>
