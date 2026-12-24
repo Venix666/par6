@@ -93,6 +93,8 @@ export const ComputerUseState = Schema.Struct({
   lastEmergencyStopReason: Schema.NullOr(Schema.String),
   /** Short commit of the server build, so two builds of one version can be told apart. */
   build: Schema.optional(Schema.String),
+  /** The shortcut could not be registered, so only the Stop button is sure to work. */
+  emergencyStopUnavailable: Schema.optional(Schema.Boolean),
 });
 export type ComputerUseState = typeof ComputerUseState.Type;
 

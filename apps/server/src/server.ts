@@ -135,6 +135,7 @@ import * as McpSignInNotices from "./mcp/McpSignInNotices.ts";
 import * as McpGatewayHttp from "./mcp/McpGatewayHttp.ts";
 import * as PreviewAutomationBroker from "./mcp/PreviewAutomationBroker.ts";
 import * as DeviceService from "./device/DeviceService.ts";
+import * as ComputerUseRunReactor from "./computerUse/ComputerUseRunReactor.ts";
 import * as ComputerUseService from "./computerUse/ComputerUseService.ts";
 import * as WindowsComputerUseDriver from "./computerUse/WindowsComputerUseDriver.ts";
 import * as DeviceHubProxy from "./device/DeviceHubProxy.ts";
@@ -864,6 +865,11 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
       yield* service.start();
     }),
   ).pipe(Layer.provide(DelegatedTaskRequestReactor.layer), Layer.provide(ProjectionStoreV2.layer)),
+  Layer.effectDiscard(
+    Effect.gen(function* () {
+      yield* (yield* ComputerUseRunReactor.ComputerUseRunReactor).start();
+    }),
+  ).pipe(Layer.provide(ComputerUseRunReactor.layer), Layer.provide(ProjectionStoreV2.layer)),
   Layer.effectDiscard(
     Effect.gen(function* () {
       yield* (yield* OrchestrationMilestones.OrchestrationMilestones).start();

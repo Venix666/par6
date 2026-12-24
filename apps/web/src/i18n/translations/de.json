@@ -21295,6 +21295,13 @@
   "c23c1f8ee3808edb": "Erlauben",
   "c57937496ff7b39a": "Agent steuert deinen Computer",
   "47b7f015bdd220f4": "Alle Apps erlaubt",
+  "e3e2e1b2698a5b77": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " funktioniert nicht. Nutze Stoppen."
+  ],
   "bb54549f70c0fa56": [
     {
       "i": 1,
