@@ -5,6 +5,8 @@ import {
   type OrchestrationV2AppThread,
   sameModelSelection,
   type OrchestrationV2Command,
+  type OrchestrationV2Run,
+  type OrchestrationV2Subagent,
   type ServerProviderUsageLimits,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
@@ -30,13 +32,57 @@ export const isSidekickModel = (
   (parent.sidekickModelSelection != null &&
     sameModelSelection(parent.sidekickModelSelection, model));
 
+const FALLBACK_PREFIX = "sidekick-fallback:";
+
+/** A run and the runs it took over from, so a replacement model does not get a fresh budget. */
+export function sidekickRunChain(
+  runs: ReadonlyArray<Pick<OrchestrationV2Run, "id" | "userMessageId">>,
+  run: Pick<OrchestrationV2Run, "id" | "userMessageId">,
+): ReadonlySet<OrchestrationV2Run["id"]> {
+  const chain = new Set([run.id]);
+  let current = run;
+  while (current.userMessageId.startsWith(FALLBACK_PREFIX)) {
+    const previous = runs.find(
+      (other) => `${FALLBACK_PREFIX}${other.id}` === current.userMessageId,
+    );
+    if (previous === undefined || chain.has(previous.id)) break;
+    chain.add(previous.id);
+    current = previous;
+  }
+  return chain;
+}
+
+/**
+ * Whether the parent may get a failed sidekick back: it was not stopped (by a limit or
+ * by the user), and reviving the task stays within its running-task limit.
+ */
+export function parentAllowsSidekickFallback(
+  parent: {
+    readonly runs: ReadonlyArray<Pick<OrchestrationV2Run, "ordinal" | "status">>;
+    readonly subagents: ReadonlyArray<Pick<OrchestrationV2Subagent, "origin" | "status">>;
+  },
+  maxRunning: number,
+) {
+  const latest = parent.runs.reduce<(typeof parent.runs)[number] | undefined>(
+    (found, run) => (found === undefined || run.ordinal > found.ordinal ? run : found),
+    undefined,
+  );
+  if (latest?.status === "interrupted" || latest?.status === "cancelled") return false;
+  if (maxRunning <= 0) return true;
+  const running = parent.subagents.filter(
+    (task) =>
+      task.origin === "app_owned" && ["pending", "running", "waiting"].includes(task.status),
+  );
+  return running.length < maxRunning;
+}
+
 export function sidekickFallbackCommand(
   thread: ProjectionStore.ProjectionLimitRecoveryCandidate,
   previous: ModelSelection,
   modelSelection: ModelSelection,
 ): OrchestrationV2Command | null {
   if (!thread.latestRunId) return null;
-  const id = `sidekick-fallback:${thread.latestRunId}`;
+  const id = `${FALLBACK_PREFIX}${thread.latestRunId}`;
   return {
     type: "message.dispatch",
     commandId: CommandId.make(id),

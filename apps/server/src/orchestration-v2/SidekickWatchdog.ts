@@ -21,6 +21,7 @@ import * as ServerSettings from "../serverSettings.ts";
 import * as ThreadCostService from "../usage/ThreadCostService.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
+import { sidekickRunChain } from "./usageLimitRecovery.ts";
 
 /** How long a running sidekick may show nothing before it is flagged. */
 const SIDEKICK_QUIET_AFTER = Duration.minutes(10);
@@ -90,7 +91,10 @@ const make = Effect.gen(function* () {
       yield* serverSettings.getSettings,
       thread.projectId,
     ).settings;
-    const steps = items.filter((item) => TOOL_ITEM_TYPES.has(item.type)).length;
+    const counted = sidekickRunChain(child.runs, run);
+    const steps = child.turnItems.filter(
+      (item) => item.runId !== null && counted.has(item.runId) && TOOL_ITEM_TYPES.has(item.type),
+    ).length;
     let limit: string | undefined;
     if (settings.sidekickMaxSteps > 0 && steps >= settings.sidekickMaxSteps) {
       limit = `its limit of ${settings.sidekickMaxSteps} tool calls`;

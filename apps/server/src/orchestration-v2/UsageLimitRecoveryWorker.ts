@@ -24,6 +24,7 @@ import {
   hasAvailableCapacity,
   isSidekickModel,
   limitRecoveryCommand,
+  parentAllowsSidekickFallback,
   sidekickFallbackCommand,
 } from "./usageLimitRecovery.ts";
 
@@ -64,6 +65,9 @@ const makeSweep = Effect.gen(function* () {
     const parent = yield* threads.getThreadShell(parentId);
     if (parent === null || !isSidekickModel(project.sidekickChain, parent, child.modelSelection))
       return false;
+    const parentRecords = yield* projections.getThreadRecords(parentId, ["runs", "subagents"]);
+    // Left as a candidate, so it is retried once a running task finishes.
+    if (!parentAllowsSidekickFallback(parentRecords, project.sidekickMaxRunning)) return false;
     const next = firstUsableModel({
       models: sidekickFallbackModels({
         chain: project.sidekickChain,

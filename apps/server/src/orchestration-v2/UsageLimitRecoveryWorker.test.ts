@@ -52,7 +52,11 @@ import {
   turnItemUpdatedEvent,
 } from "../../testkit/PersistenceFixtures.ts";
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
-import { limitRecoveryCommand } from "./usageLimitRecovery.ts";
+import {
+  limitRecoveryCommand,
+  parentAllowsSidekickFallback,
+  sidekickRunChain,
+} from "./usageLimitRecovery.ts";
 
 const completedAt = DateTime.makeUnsafe("2026-10-20T10:00:00.000Z");
 const checkedAt = "2026-10-20T10:01:00.000Z";
@@ -824,4 +828,27 @@ describe("limitRecoveryCommand arming", () => {
         }).pipe(Effect.provide(layerTest));
       }),
   );
+});
+
+describe("sidekick fallback within delegation limits", () => {
+  const task = { origin: "app_owned", status: "running" } as const;
+
+  it("does not revive a task past the running limit or under a stopped parent", () => {
+    const parent = { runs: [{ ordinal: 1, status: "completed" as const }], subagents: [task] };
+    expect(parentAllowsSidekickFallback(parent, 0)).toBe(true);
+    expect(parentAllowsSidekickFallback(parent, 2)).toBe(true);
+    expect(parentAllowsSidekickFallback(parent, 1)).toBe(false);
+    expect(
+      parentAllowsSidekickFallback(
+        { ...parent, runs: [...parent.runs, { ordinal: 2, status: "interrupted" }] },
+        0,
+      ),
+    ).toBe(false);
+  });
+
+  it("counts the runs a replacement model took over from", () => {
+    const first = { id: RunId.make("a"), userMessageId: MessageId.make("task") };
+    const second = { id: RunId.make("b"), userMessageId: MessageId.make("sidekick-fallback:a") };
+    expect([...sidekickRunChain([first, second], second)]).toEqual(["b", "a"]);
+  });
 });
