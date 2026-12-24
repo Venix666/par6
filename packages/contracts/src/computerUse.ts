@@ -118,6 +118,7 @@ export const ComputerUseErrorCode = Schema.Literals([
   "approval_timeout",
   "emergency_stopped",
   "elevated_window",
+  "window_not_focused",
   "unsupported_platform",
   "invalid_input",
   "driver_error",

@@ -311,6 +311,7 @@ const DIB_RGB_COLORS = 0;
 const BI_RGB = 0;
 const INPUT_MOUSE = 0;
 const INPUT_KEYBOARD = 1;
+const MOUSEEVENTF_MOVE = 0x0001;
 const MOUSEEVENTF_LEFTDOWN = 0x0002;
 const MOUSEEVENTF_LEFTUP = 0x0004;
 const MOUSEEVENTF_RIGHTDOWN = 0x0008;
@@ -339,6 +340,9 @@ const MOD_SHIFT = 0x0004;
 const MOD_WIN = 0x0008;
 const MOD_NOREPEAT = 0x4000;
 const HOTKEY_ID = 0x5033;
+const FOCUS_WAIT_MS = 500;
+// Windows 11 Notepad drops characters when Unicode input arrives back to back.
+const MIN_TYPE_DELAY_MS = 10;
 
 const ELEVATED_SYSTEM_EXES = new Set(["consent.exe", "credentialuibroker.exe"]);
 
@@ -1070,7 +1074,7 @@ function getForegroundWindow() {
   return hwnd ? describeWindow(hwnd) : null;
 }
 
-function focusWindow({ windowId, titleContains, executableName }) {
+async function focusWindow({ windowId, titleContains, executableName }, startGen) {
   const windows = listWindows({ includeMinimized: true });
   const match = windows.find((win) => {
     if (windowId && win.id === windowId) return true;
@@ -1104,13 +1108,46 @@ function focusWindow({ windowId, titleContains, executableName }) {
     if (targetTid && targetTid !== myTid) {
       attachedTarget = Boolean(AttachThreadInput(myTid, targetTid, true));
     }
+    // An empty mouse move makes this process the last input source, which Windows
+    // requires before it lets a background process take the foreground.
+    sendInputs([
+      {
+        type: INPUT_MOUSE,
+        u: {
+          mi: { dx: 0, dy: 0, mouseData: 0, dwFlags: MOUSEEVENTF_MOVE, time: 0, dwExtraInfo: 0 },
+        },
+      },
+    ]);
     BringWindowToTop(hwnd);
     SetForegroundWindow(hwnd);
   } finally {
     if (attachedTarget) AttachThreadInput(myTid, targetTid, false);
     if (attachedFg) AttachThreadInput(myTid, fgTid, false);
   }
+  const deadline = Date.now() + FOCUS_WAIT_MS;
+  while (hwndKey(GetForegroundWindow()) !== match.id) {
+    if (Date.now() >= deadline) {
+      throw makeWorkerError(
+        "window_not_focused",
+        `Windows did not bring "${match.title || match.executableName}" to the front.`,
+      );
+    }
+    await sleepAbortable(20, startGen);
+  }
   return describeWindow(hwnd) || { ...match, focused: true, minimized: false };
+}
+
+function assertExpectedForeground(expectedProcessId, detail) {
+  if (expectedProcessId === undefined) return;
+  const pidOut = [0];
+  const hwnd = GetForegroundWindow();
+  if (hwnd) GetWindowThreadProcessId(hwnd, pidOut);
+  if (pidOut[0] >>> 0 === expectedProcessId) return;
+  const title = hwnd ? readWindowTitle(hwnd) : "";
+  throw makeWorkerError(
+    "window_not_focused",
+    `The target window lost focus to "${title || "another window"}". ${detail} Take a screenshot, then call computer_focus_window.`,
+  );
 }
 
 function openApp({ app, args }) {
@@ -1280,13 +1317,17 @@ function mouseScroll({ x, y, deltaX, deltaY }) {
   return { ok: true };
 }
 
-async function typeText({ text, delayMs }, startGen) {
+async function typeText({ text, delayMs, expectedProcessId }, startGen) {
   assertTargetWindowSafe(getForegroundWindow());
   const normalized = String(text).replace(/\r\n/g, "\n");
-  const delay = Math.max(0, Math.min(200, Math.round(delayMs || 0)));
+  const delay = Math.max(MIN_TYPE_DELAY_MS, Math.min(200, Math.round(delayMs || 0)));
 
   for (let i = 0; i < normalized.length; i++) {
     checkAborted(startGen);
+    assertExpectedForeground(
+      expectedProcessId,
+      `Typing stopped after ${i} of ${normalized.length} characters.`,
+    );
     const codeUnit = normalized.charCodeAt(i);
     if (codeUnit === 0x0a) {
       // Enter
@@ -1335,18 +1376,14 @@ async function typeText({ text, delayMs }, startGen) {
         },
       ]);
     }
-    if (delay > 0) {
-      await sleepAbortable(delay, startGen);
-    } else if ((i & 15) === 15) {
-      // Yield every 16 characters so hotkey / abort messages are serviced mid-string.
-      await sleepAbortable(1, startGen);
-    }
+    await sleepAbortable(delay, startGen);
   }
   return { ok: true };
 }
 
-async function pressKeys({ keys, holdMs }, startGen) {
+async function pressKeys({ keys, holdMs, expectedProcessId }, startGen) {
   assertTargetWindowSafe(getForegroundWindow());
+  assertExpectedForeground(expectedProcessId, "No keys were pressed.");
   const vks = keys.map(resolveVk);
   const hold = Math.max(0, Math.min(2000, Math.round(holdMs || 25)));
   try {
@@ -1405,7 +1442,7 @@ async function handleRequest(req) {
     case "listWindows":
       return listWindows(req.params);
     case "focusWindow":
-      return focusWindow(req.params);
+      return await focusWindow(req.params, startGen);
     case "openApp":
       return await openApp(req.params);
     case "getWindowAtPoint":

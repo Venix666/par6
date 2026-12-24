@@ -59,10 +59,13 @@ export class ComputerUseDriver extends Context.Service<
     readonly typeText: (input: {
       readonly text: string;
       readonly delayMs: number;
+      /** Stop if the foreground window stops belonging to this process. */
+      readonly expectedProcessId?: number | undefined;
     }) => Effect.Effect<void, ComputerUseError>;
     readonly pressKeys: (input: {
       readonly keys: ReadonlyArray<string>;
       readonly holdMs: number;
+      readonly expectedProcessId?: number | undefined;
     }) => Effect.Effect<void, ComputerUseError>;
     readonly listWindows: (input: {
       readonly includeMinimized: boolean;
