@@ -2498,6 +2498,9 @@ export function threadShellFromProjection(
     providerInstanceId: projection.thread.providerInstanceId,
     modelSelection: projection.thread.modelSelection,
     sidekickModelSelection: projection.thread.sidekickModelSelection,
+    ...(projection.thread.computerUseEnabled === undefined
+      ? {}
+      : { computerUseEnabled: projection.thread.computerUseEnabled }),
     runtimeMode: projection.thread.runtimeMode,
     interactionMode: projection.thread.interactionMode,
     branch: projection.thread.branch,
@@ -2815,6 +2818,9 @@ function shellFromState(input: {
     providerInstanceId: input.state.thread.providerInstanceId,
     modelSelection: input.state.thread.modelSelection,
     sidekickModelSelection: input.state.thread.sidekickModelSelection,
+    ...(input.state.thread.computerUseEnabled === undefined
+      ? {}
+      : { computerUseEnabled: input.state.thread.computerUseEnabled }),
     runtimeMode: input.state.thread.runtimeMode,
     interactionMode: input.state.thread.interactionMode,
     branch: input.state.thread.branch,

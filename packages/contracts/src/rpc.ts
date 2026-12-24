@@ -398,6 +398,13 @@ import {
   PreviewSessionSnapshot,
 } from "./preview.ts";
 import {
+  ComputerUseEmergencyStopInput,
+  ComputerUseError,
+  ComputerUseReleaseControlInput,
+  ComputerUseRespondApprovalInput,
+  ComputerUseState,
+} from "./computerUse.ts";
+import {
   DeviceActionInput,
   DeviceCloseInput,
   DeviceConfigureInput,
@@ -708,6 +715,11 @@ export const WS_METHODS = {
   deviceDetail: "device.detail",
   deviceAction: "device.action",
 
+  computerUseGetState: "computerUse.getState",
+  computerUseEmergencyStop: "computerUse.emergencyStop",
+  computerUseRespondApproval: "computerUse.respondApproval",
+  computerUseReleaseControl: "computerUse.releaseControl",
+
   serverProbe: "server.probe",
   serverGetConfig: "server.getConfig",
   serverGetNpmRelease: "server.getNpmRelease",
@@ -892,6 +904,7 @@ export const WS_METHODS = {
   subscribeHtmlPreviewTheme: "subscribeHtmlPreviewTheme",
   subscribeDiscoveredLocalServers: "subscribeDiscoveredLocalServers",
   subscribeDeviceState: "subscribeDeviceState",
+  subscribeComputerUseState: "subscribeComputerUseState",
   subscribeServerConfig: "subscribeServerConfig",
   subscribeServerLifecycle: "subscribeServerLifecycle",
   subscribeAuthAccess: "subscribeAuthAccess",
@@ -2582,6 +2595,37 @@ const WsSubscribeDeviceStateRpc = Rpc.make(WS_METHODS.subscribeDeviceState, {
   stream: true,
 });
 
+const WsComputerUseGetStateRpc = Rpc.make(WS_METHODS.computerUseGetState, {
+  payload: Schema.Struct({}),
+  success: ComputerUseState,
+  error: EnvironmentAuthorizationError,
+});
+
+const WsComputerUseEmergencyStopRpc = Rpc.make(WS_METHODS.computerUseEmergencyStop, {
+  payload: ComputerUseEmergencyStopInput,
+  success: ComputerUseState,
+  error: EnvironmentAuthorizationError,
+});
+
+const WsComputerUseRespondApprovalRpc = Rpc.make(WS_METHODS.computerUseRespondApproval, {
+  payload: ComputerUseRespondApprovalInput,
+  success: ComputerUseState,
+  error: Schema.Union([ComputerUseError, EnvironmentAuthorizationError]),
+});
+
+const WsComputerUseReleaseControlRpc = Rpc.make(WS_METHODS.computerUseReleaseControl, {
+  payload: ComputerUseReleaseControlInput,
+  success: ComputerUseState,
+  error: EnvironmentAuthorizationError,
+});
+
+const WsSubscribeComputerUseStateRpc = Rpc.make(WS_METHODS.subscribeComputerUseState, {
+  payload: Schema.Struct({}),
+  success: ComputerUseState,
+  error: EnvironmentAuthorizationError,
+  stream: true,
+});
+
 const WsOrchestrationV2DispatchCommandRpc = Rpc.make(ORCHESTRATION_V2_WS_METHODS.dispatchCommand, {
   payload: OrchestrationV2RpcSchemas.dispatchCommand.input,
   success: OrchestrationV2RpcSchemas.dispatchCommand.output,
@@ -3280,6 +3324,11 @@ export const WsRpcGroup = RpcGroup.make(
   WsDeviceDetailRpc,
   WsDeviceActionRpc,
   WsSubscribeDeviceStateRpc,
+  WsComputerUseGetStateRpc,
+  WsComputerUseEmergencyStopRpc,
+  WsComputerUseRespondApprovalRpc,
+  WsComputerUseReleaseControlRpc,
+  WsSubscribeComputerUseStateRpc,
   WsSubscribeServerConfigRpc,
   WsSubscribeServerLifecycleRpc,
   WsSubscribeAuthAccessRpc,

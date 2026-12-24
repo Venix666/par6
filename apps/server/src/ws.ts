@@ -259,6 +259,7 @@ import { terminalOutputStream, withOutputWindow } from "./terminal/OutputProtoco
 import { withSocketHeartbeat } from "./socketHeartbeat.ts";
 import * as ServerBrowser from "./preview/ServerBrowser.ts";
 import * as DeviceService from "./device/DeviceService.ts";
+import * as ComputerUseService from "./computerUse/ComputerUseService.ts";
 import { remoteSshDeviceHosts } from "./device/localSshDeviceHost.ts";
 import * as PreviewManager from "./preview/Manager.ts";
 import { issueAssetUrl } from "./assets/AssetAccess.ts";
@@ -3199,6 +3200,9 @@ export const layerOrchestrationDispatchWsRpc = (options: {
         | DocumentText.DocumentText
       >();
       const threadLaunch = yield* ThreadLaunchService.ThreadLaunchService;
+      const dispatchComputerUse = Option.getOrUndefined(
+        yield* Effect.serviceOption(ComputerUseService.ComputerUseService),
+      );
       const startup = yield* ServerRuntimeStartup.ServerRuntimeStartup;
       const analytics = yield* AnalyticsService.AnalyticsService;
       const recordClientCommandAnalytics = (command: OrchestrationV2Command) => {
@@ -3266,6 +3270,19 @@ export const layerOrchestrationDispatchWsRpc = (options: {
                   Effect.tap((result) =>
                     result.replayed ? Effect.void : recordClientCommandAnalytics(command),
                   ),
+                  Effect.tap(() => {
+                    if (dispatchComputerUse === undefined) return Effect.void;
+                    if (
+                      (command.type === "thread.computer-use.set" && !command.enabled) ||
+                      command.type === "thread.delete"
+                    ) {
+                      return dispatchComputerUse.clearThreadState(command.threadId);
+                    }
+                    if (command.type === "run.interrupt") {
+                      return dispatchComputerUse.releaseControl(command.threadId);
+                    }
+                    return Effect.void;
+                  }),
                   Effect.map((result) => ({ sequence: result.sequence })),
                   Effect.mapError((cause) => {
                     if (cause._tag === "EnvironmentAuthorizationError") return cause;
@@ -3441,6 +3458,20 @@ const layerWsRpc = (
         const reviewGuides = yield* PullRequestReviewGuideService.PullRequestReviewGuideService;
         const pullRequestSync = yield* PullRequestSyncReactor.PullRequestSyncReactor;
         const deviceService = yield* DeviceService.DeviceService;
+        const computerUseService = Option.getOrUndefined(
+          yield* Effect.serviceOption(ComputerUseService.ComputerUseService),
+        );
+        const fallbackComputerUseState = {
+          enabled: false,
+          allowSidekick: false,
+          emergencyStopShortcut: "Ctrl+Alt+Shift+Escape",
+          supported: false,
+          unsupportedReason: "Computer use service is unavailable.",
+          activeController: null,
+          pendingApprovals: [],
+          lastEmergencyStopAt: null,
+          lastEmergencyStopReason: null,
+        } as const;
         const orchestrationEngine = yield* Orchestrator.OrchestratorV2;
         const random = yield* SecureRandom.SecureRandom;
         const serverCommandId = (tag: string) =>
@@ -3693,7 +3724,15 @@ const layerWsRpc = (
           [ORCHESTRATION_V2_WS_METHODS.stopWorkflow]: (input) =>
             threadManagement.stopWorkflow(input),
           [ORCHESTRATION_V2_WS_METHODS.forceStopThread]: (input) =>
-            threadManagement.forceStopThread(input),
+            threadManagement
+              .forceStopThread(input)
+              .pipe(
+                Effect.tap(() =>
+                  computerUseService === undefined
+                    ? Effect.void
+                    : computerUseService.releaseControl(input.threadId),
+                ),
+              ),
           [ORCHESTRATION_V2_WS_METHODS.getWorkflowScript]: (input) =>
             readWorkflowScript({ scriptPath: input.scriptPath }),
           [ORCHESTRATION_V2_WS_METHODS.getNativeChildWork]: (input) =>
@@ -5101,6 +5140,26 @@ const layerWsRpc = (
           [WS_METHODS.deviceDetail]: (input) => deviceService.detail(input),
           [WS_METHODS.deviceAction]: (input) => deviceService.action(input),
           [WS_METHODS.subscribeDeviceState]: (_input) => DeviceService.stateStream(deviceService),
+          [WS_METHODS.computerUseGetState]: (_input) =>
+            computerUseService !== undefined
+              ? computerUseService.getState
+              : Effect.succeed(fallbackComputerUseState),
+          [WS_METHODS.computerUseEmergencyStop]: (input) =>
+            computerUseService !== undefined
+              ? computerUseService.emergencyStop(input.reason)
+              : Effect.succeed(fallbackComputerUseState),
+          [WS_METHODS.computerUseRespondApproval]: (input) =>
+            computerUseService !== undefined
+              ? computerUseService.respondApproval(input)
+              : Effect.succeed(fallbackComputerUseState),
+          [WS_METHODS.computerUseReleaseControl]: (input) =>
+            computerUseService !== undefined
+              ? computerUseService.releaseControl(input.threadId)
+              : Effect.succeed(fallbackComputerUseState),
+          [WS_METHODS.subscribeComputerUseState]: (_input) =>
+            computerUseService !== undefined
+              ? Stream.unwrap(computerUseService.subscribeState)
+              : Stream.make(fallbackComputerUseState),
           [WS_METHODS.previewStopLocalServer]: (input) => portDiscovery.stopServer(input),
           [WS_METHODS.subscribeDiscoveredLocalServers]: (input) =>
             Stream.callback<DiscoveredLocalServerList>((queue) =>

@@ -6544,6 +6544,10 @@
   "2f385da7651ca4b1": ["Permissões: ", ["label"]],
   "f0d4573b2e03e2a7": "Permissões",
   "6443f220f6574402": ["Pré-visualizar ", ["path"]],
+  "fe64fb630d67d76a": "Solicitação de aprovação para uso do computador",
+  "89f63fe4c05c0d87": "Não foi possível parar o controle do computador",
+  "65c2fc71e4240be7": "Não foi possível permitir o uso do computador",
+  "16e11ae231d2c02c": "Não foi possível negar o uso do computador",
   "32fc3d65c651252d": "Confirmar ação",
   "ba27d9c3929e12cb": "Esta ação exige sua confirmação.",
   "e74139c17fab1fa1": "Confirmar",
@@ -8905,6 +8909,7 @@
   "ee22957b5fbb641a": "Esta conexão não pode pesquisar arquivos do host.",
   "41641060bcd240e1": ["A pesquisa é limitada a ", ["count"], " caracteres."],
   "78d84dfb70888176": "A solicitação ao ambiente falhou.",
+  "e92a4ae42f6c0292": "Não foi possível alterar o uso do computador",
   "aaef714545c093db": "Inicializando o repositório",
   "19002185afc9bed1": "Publicando o repositório",
   "a77f3a8c8a54e566": "Preparando a thread do pull request",
@@ -9306,6 +9311,9 @@
   "cd358c393d027b01": "Nenhuma skill encontrada. Use / para ver os comandos do provedor.",
   "9b58ae686ab3c847": "Nenhum arquivo ou pasta correspondente.",
   "c073826b4a985c97": "Nenhum comando correspondente.",
+  "4468f44ca45cdc27": "O uso do computador está ativado para esta thread. Clique para desativar.",
+  "7ccfe5287392d075": "O uso do computador está desativado para esta thread. Clique para ativar.",
+  "8d757b2238cbea21": "Uso do computador",
   "4d6e99a8f2d89906": "Abrir configurações do provedor",
   "4a2910e1cc245da8": "Nenhum provedor disponível",
   "bfe31dadc9126bc6": "A API da área de transferência não está disponível ao copiar o ID da thread de feedback do Codex.",
@@ -15759,6 +15767,22 @@
   "c4e68ca143d1cb28": "Trocar de conta",
   "d356add77d113720": "Desconectar",
   "ad6392ce4488c5dc": "Usar o CLI existente",
+  "9bc9827a8f429072": "Este ambiente não suporta o controle do computador host.",
+  "7cde68921d39ca28": "Permite que agentes vejam a tela e controlem mouse, teclado e apps. O controle também precisa ser ativado por thread, e os agentes devem pedir sua aprovação antes do primeiro controle e de cada novo app.",
+  "12758e3c29d6790c": "Permite que threads filhas delegadas e sidekicks usem o controle do computador. Eles permanecem negados, a menos que sejam habilitados explicitamente aqui.",
+  "fa70d1efe4930697": "Permitir que sidekicks usem o controle do computador",
+  "621021b6869e6327": "Redefinir o atalho de parada de emergência para o padrão",
+  "1ee1ec5c6f9c79b9": "Atalho de parada de emergência",
+  "dce5f7209e944955": "O uso do computador não está disponível neste host",
+  "4e02b2e51c7b4230": [
+    "Atalho global para parar imediatamente o controle do computador pelo agente. Padrão:",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
   "9cadf972da80c2d7": ["Revogar ", ["name"], "?"],
   "495adccdce09ec07": "Não foi possível revogar o dispositivo",
   "485d8d60c22f0aaa": [
@@ -20458,6 +20482,9 @@
   "6acc981c55b72099": "permitir simulador emulador ios android controlar ferramentas sessões",
   "d619bbb1d51bb16b": "Usar dispositivos",
   "3b5beae9541e613b": "dispositivo hub simulador emulador ios android instalar iniciar versão",
+  "458152eb7b4e54f2": "tela mouse teclado área de trabalho automação controle apps host computador",
+  "db5ae87ac1e7b91f": "delegada threads filhas subagente sidekick uso do computador controle",
+  "d852d1c5b00d5bec": "interrupção emergência tecla de atalho parar atalho uso do computador escape",
   "1b2f5a8deec6762f": "simulador suporte xcode android studio sdk avd runtime",
   "57f4ae0cbcf14d19": "Perfis do navegador",
   "dde823a184dc8596": "Perfil padrão do navegador",
@@ -21200,6 +21227,19 @@
   "8d802467f2a7f93b": "Mostrar o uso dos agentes?",
   "d0eb90f0a42166b7": "Não permitir",
   "c23c1f8ee3808edb": "Permitir",
+  "c57937496ff7b39a": "O agente está controlando o seu computador",
+  "bb54549f70c0fa56": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ·",
+    " ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "bdce0ad68690fdc1": "Lê o histórico de sessões e o login para associar os limites à sua conta e consultar na Anthropic seus créditos de redefinição.",
   "693a46777fff9c2c": "Lê o banco de dados de uso e a chave do Go para consultar na OpenCode seus limites do Go.",
   "642b2fc0473884a4": "Lê o histórico de conversas e o login para consultar no Google seus limites.",
@@ -21768,6 +21808,9 @@
   "44d2da5f43eb82da": "Voltar à lista de execuções",
   "653d4c0672c71cf7": "Cancelar execução",
   "d7d74ac6a9f96f6a": "Parar",
+  "db0a1dbcce6858e3": "Primeiro controle",
+  "1de4c7cc84a53fc5": "Novo app",
+  "3ab359e4c14722c3": "Ação sensível",
   "3ef72248aecef948": ["levou ", ["duration"]],
   "4de86ef104523c56": [["duration"], " até agora"],
   "21e5f768537773a1": "O que a execução tocou",

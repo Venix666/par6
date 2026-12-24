@@ -23,6 +23,7 @@ import {
 import { waitForTitleRegenerationOutcome } from "./threadTitleRegeneration.ts";
 import {
   type InterruptThreadTurnInput,
+  type SetThreadComputerUseInput,
   type SetThreadSidekickInput,
   type UpdateThreadMetadataInput,
   archiveThread,
@@ -51,6 +52,7 @@ import {
   setThreadInteractionMode,
   setThreadRuntimeMode,
   setThreadGroup,
+  setThreadComputerUse,
   setThreadSidekick,
   setThreadToolOverrides,
   pinThread,
@@ -318,6 +320,9 @@ export function createThreadEnvironmentAtoms<R, E>(
     unlinkIssue: threadCommand("unlink-issue", unlinkThreadIssue),
     setSidekick: guardedThreadCommand("set-sidekick", (input: SetThreadSidekickInput) =>
       setThreadSidekick(input),
+    ),
+    setComputerUse: guardedThreadCommand("set-computer-use", (input: SetThreadComputerUseInput) =>
+      setThreadComputerUse(input),
     ),
     setGroup: threadCommand("set-group", setThreadGroup),
     setRuntimeMode: threadCommand("set-runtime-mode", setThreadRuntimeMode),

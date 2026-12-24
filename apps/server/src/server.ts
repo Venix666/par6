@@ -135,6 +135,8 @@ import * as McpSignInNotices from "./mcp/McpSignInNotices.ts";
 import * as McpGatewayHttp from "./mcp/McpGatewayHttp.ts";
 import * as PreviewAutomationBroker from "./mcp/PreviewAutomationBroker.ts";
 import * as DeviceService from "./device/DeviceService.ts";
+import * as ComputerUseService from "./computerUse/ComputerUseService.ts";
+import * as WindowsComputerUseDriver from "./computerUse/WindowsComputerUseDriver.ts";
 import * as DeviceHubProxy from "./device/DeviceHubProxy.ts";
 import * as PreviewManager from "./preview/Manager.ts";
 import * as PortScanner from "./preview/PortScanner.ts";
@@ -634,6 +636,11 @@ const layerDevice = DeviceService.layer.pipe(
   Layer.provide(NetService.layer),
 );
 
+const layerComputerUse = ComputerUseService.layer.pipe(
+  Layer.provide(WindowsComputerUseDriver.layer),
+  Layer.provide(layerServerSettings),
+);
+
 const layerWorkspaceEntries = WorkspaceEntries.layer.pipe(Layer.provide(WorkspacePaths.layer));
 
 const layerWorkspaceFileSystem = WorkspaceFileSystem.layer.pipe(
@@ -918,7 +925,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
     Layer.provideMerge(layerVcs),
   )
   .pipe(
-    Layer.provideMerge(Layer.mergeAll(layerTerminal, layerPreview, layerDevice)),
+    Layer.provideMerge(Layer.mergeAll(layerTerminal, layerPreview, layerDevice, layerComputerUse)),
     Layer.provideMerge(HistoryReads.layer.pipe(Layer.provideMerge(layerPersistence))),
     Layer.provideMerge(
       Layer.mergeAll(

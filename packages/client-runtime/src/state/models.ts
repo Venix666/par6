@@ -203,6 +203,7 @@ export interface EnvironmentThreadShell {
   readonly providerInstanceId: ProviderInstanceId;
   readonly modelSelection: OrchestrationV2ThreadShell["modelSelection"];
   readonly sidekickModelSelection?: ModelSelection | null;
+  readonly computerUseEnabled?: boolean;
   readonly runtimeMode: OrchestrationV2ThreadShell["runtimeMode"];
   readonly interactionMode: OrchestrationV2ThreadShell["interactionMode"];
   readonly branch: string | null;
@@ -382,6 +383,7 @@ export function presentThreadShell(
     providerInstanceId: thread.providerInstanceId,
     modelSelection: thread.modelSelection,
     sidekickModelSelection: thread.sidekickModelSelection ?? null,
+    computerUseEnabled: thread.computerUseEnabled === true,
     runtimeMode: thread.runtimeMode,
     interactionMode: thread.interactionMode,
     branch: thread.branch,

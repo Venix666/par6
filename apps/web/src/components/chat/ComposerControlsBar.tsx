@@ -5,6 +5,7 @@ import { type AppModelOption } from "../../modelSelection";
 import { useGT, useMessages } from "gt-react";
 import { CircleAlertIcon } from "lucide-react";
 import { CompactComposerControlsMenu } from "./CompactComposerControlsMenu";
+import { ComposerComputerUseControl, ComputerUseMenuItem } from "./ComposerComputerUseControl";
 import { ComposerSidekickControl, SidekickMenuContent } from "./ComposerSidekickControl";
 import { providerCanLeadSidekick, resolveSidekickPairing } from "../../sidekick";
 import { ComposerControl } from "./ComposerControl";
@@ -104,6 +105,9 @@ export function ComposerControlsBar(props: {
     threadId: ThreadId | null;
     driver: string | null;
   };
+  computerUseAvailable: boolean;
+  computerUseEnabled: boolean;
+  onToggleComputerUse: () => void;
   sidekickSupported: boolean;
   sidekickModelSelection: ModelSelection | null;
   onSidekickChange: (selection: ModelSelection | null) => void;
@@ -159,6 +163,9 @@ export function ComposerControlsBar(props: {
     getModelDisabledReason,
     interactionModeShortcutLabel,
     spec,
+    computerUseAvailable,
+    computerUseEnabled,
+    onToggleComputerUse,
     sidekickSupported,
     sidekickModelSelection,
     onSidekickChange,
@@ -193,6 +200,7 @@ export function ComposerControlsBar(props: {
     hiddenBlockCount: restingHiddenBlockCount,
     hiddenBlockIds: hiddenRestingBlockIds,
     modeHidden: modeBlockHidden,
+    computerUseHidden: computerUseBlockHidden,
     sidekickHidden: sidekickBlockHidden,
     overflowShowsPermissions,
     pickerOwnsModeShortcut,
@@ -201,6 +209,7 @@ export function ComposerControlsBar(props: {
     planModeUiEnabled,
     collapsed: composerControlsCollapsed,
     measuredHiddenBlockCount,
+    hasComputerUse: computerUseAvailable,
     hasSidekick: showSidekickControl,
   });
   const controlSize = composerControlsCollapsed ? "xs" : "sm";
@@ -242,6 +251,21 @@ export function ComposerControlsBar(props: {
                 emphasized={!accessMatchesDefault}
                 onToggleInteractionMode={toggleInteractionMode}
                 onRuntimeModeChange={handleRuntimeModeChange}
+              />
+            ),
+          },
+        ]
+      : []),
+    ...(computerUseAvailable
+      ? [
+          {
+            id: "computer-use",
+            content: (
+              <ComposerComputerUseControl
+                enabled={computerUseEnabled}
+                onToggle={onToggleComputerUse}
+                size={controlSize}
+                hidden={composerControlsHidden || computerUseBlockHidden}
               />
             ),
           },
@@ -386,6 +410,11 @@ export function ComposerControlsBar(props: {
             size={controlSize}
             hidden={composerControlsHidden || hiddenRestingBlockIds.length === 0}
             showInteractionModeToggle={planModeUiEnabled && hiddenRestingBlockIds.length > 0}
+            computerUseMenuContent={
+              hiddenRestingBlockIds.includes("computer-use") ? (
+                <ComputerUseMenuItem enabled={computerUseEnabled} onToggle={onToggleComputerUse} />
+              ) : undefined
+            }
             sidekickMenuContent={
               hiddenRestingBlockIds.includes("sidekick") ? (
                 <SidekickMenuContent {...sidekickMenuInput} />

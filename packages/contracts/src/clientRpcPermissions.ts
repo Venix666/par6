@@ -46,6 +46,9 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   // Testing starts the server's command on the host, like saving it would.
   [WS_METHODS.mcpGatewayTest]: AuthSettingsWriteScope,
   [WS_METHODS.specsMutate]: AuthOrchestrationOperateScope,
+  [WS_METHODS.computerUseEmergencyStop]: AuthOrchestrationOperateScope,
+  [WS_METHODS.computerUseRespondApproval]: AuthOrchestrationOperateScope,
+  [WS_METHODS.computerUseReleaseControl]: AuthOrchestrationOperateScope,
   // Sync writes into provider homes and settings on the host.
   [WS_METHODS.syncApply]: AuthProvidersManageScope,
   [WS_METHODS.syncSetParticipation]: AuthProvidersManageScope,
@@ -166,7 +169,7 @@ export function clientRpcRequiredScopes(
     return typeof input === "object" &&
       input !== null &&
       "type" in input &&
-      input.type === "thread.sidekick.set"
+      (input.type === "thread.sidekick.set" || input.type === "thread.computer-use.set")
       ? [AuthOrchestrationOperateScope]
       : [];
   }

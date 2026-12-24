@@ -181,6 +181,10 @@ export interface SetThreadSidekickInput extends ThreadCommandInput {
   readonly sidekickModelSelection: ModelSelection | null;
 }
 
+export interface SetThreadComputerUseInput extends ThreadCommandInput {
+  readonly enabled: boolean;
+}
+
 export interface SetThreadToolOverridesInput extends ThreadCommandInput {
   readonly toolOverrides: ThreadToolOverrides;
 }
@@ -880,6 +884,17 @@ export const setThreadSidekick = Effect.fn("EnvironmentCommands.setThreadSidekic
     sidekickModelSelection: input.sidekickModelSelection,
   });
 });
+
+export const setThreadComputerUse = Effect.fn("EnvironmentCommands.setThreadComputerUse")(
+  function* (input: SetThreadComputerUseInput) {
+    return yield* dispatch({
+      type: "thread.computer-use.set",
+      commandId: yield* allocateCommandId(input),
+      threadId: input.threadId,
+      enabled: input.enabled,
+    });
+  },
+);
 
 export const setThreadToolOverrides = Effect.fn("EnvironmentCommands.setThreadToolOverrides")(
   function* (input: SetThreadToolOverridesInput) {
