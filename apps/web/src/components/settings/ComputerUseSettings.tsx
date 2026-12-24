@@ -53,6 +53,13 @@ export function ComputerUseSettings() {
           </Alert>
         </div>
       ) : null}
+      {computerUseState?.build !== undefined ? (
+        <p className="px-3 pt-3 text-xs text-muted-foreground sm:px-4">
+          <T>
+            Computer use build: <Var>{computerUseState.build}</Var>
+          </T>
+        </p>
+      ) : null}
       <SettingsRow
         {...searchableSetting("computer-use")}
         serverScoped

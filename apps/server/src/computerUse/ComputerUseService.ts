@@ -48,6 +48,9 @@ import {
   type ScreenshotTransform,
 } from "./CoordinateMapper.ts";
 
+declare const __PAR6_BUILD__: string | undefined;
+const BUILD = typeof __PAR6_BUILD__ === "string" && __PAR6_BUILD__ ? __PAR6_BUILD__ : "dev";
+
 const DEFAULT_APPROVAL_TIMEOUT = Duration.seconds(120);
 
 const SENSITIVE_TITLE_PATTERNS: ReadonlyArray<{
@@ -84,6 +87,17 @@ const MESSAGING_EXECUTABLES: ReadonlySet<string> = new Set([
   "hxmail.exe",
 ]);
 
+// Keys that move to another window on purpose, after which the old target no longer applies.
+function switchesWindow(keys: ReadonlyArray<string>): boolean {
+  const names = keys.map((key) => key.trim().toLowerCase());
+  return (
+    names.some((name) =>
+      ["win", "meta", "super", "cmd", "command", "lwin", "rwin"].includes(name),
+    ) ||
+    (names.includes("tab") && names.some((name) => ["alt", "lalt", "ralt"].includes(name)))
+  );
+}
+
 const PASSWORD_MANAGER_EXECUTABLES: ReadonlySet<string> = new Set([
   "1password.exe",
   "bitwarden.exe",
@@ -112,8 +126,12 @@ interface PendingApprovalEntry {
 interface InternalState {
   readonly activeController: ComputerUseActiveController | null;
   readonly approvedThreads: ReadonlySet<ThreadId>;
+  /** Threads the user allowed to use any app without further app prompts. */
+  readonly allAppsThreads: ReadonlySet<ThreadId>;
   readonly approvedAppsByThread: ReadonlyMap<ThreadId, ReadonlySet<string>>;
   readonly lastTransformByThread: ReadonlyMap<ThreadId, ScreenshotTransform>;
+  /** Executable each thread last opened, focused or clicked; keyboard input must go there. */
+  readonly targetAppByThread: ReadonlyMap<ThreadId, string>;
   readonly pendingApprovals: ReadonlyMap<string, PendingApprovalEntry>;
   readonly lastEmergencyStopAt: IsoDateTime | null;
   readonly lastEmergencyStopReason: string | null;
@@ -124,8 +142,10 @@ interface InternalState {
 const INITIAL_STATE: InternalState = {
   activeController: null,
   approvedThreads: new Set(),
+  allAppsThreads: new Set(),
   approvedAppsByThread: new Map(),
   lastTransformByThread: new Map(),
+  targetAppByThread: new Map(),
   pendingApprovals: new Map(),
   lastEmergencyStopAt: null,
   lastEmergencyStopReason: null,
@@ -194,6 +214,7 @@ export class ComputerUseService extends Context.Service<
     readonly respondApproval: (input: {
       readonly requestId: string;
       readonly approved: boolean;
+      readonly allowThread?: boolean | undefined;
     }) => Effect.Effect<ComputerUseState, ComputerUseError>;
     readonly releaseControl: (threadId?: ThreadId) => Effect.Effect<ComputerUseState>;
     readonly clearThreadState: (threadId: ThreadId) => Effect.Effect<void>;
@@ -282,7 +303,11 @@ const make = Effect.fn("ComputerUseService.make")(function* (
       emergencyStopShortcut: settings.emergencyStopShortcut,
       supported: driver.supported,
       unsupportedReason: driver.unsupportedReason,
-      activeController: internal.activeController,
+      activeController: internal.activeController && {
+        ...internal.activeController,
+        allAppsAllowed: internal.allAppsThreads.has(internal.activeController.threadId),
+      },
+      build: BUILD,
       pendingApprovals: Array.from(internal.pendingApprovals.values(), (entry) => entry.request),
       lastEmergencyStopAt: internal.lastEmergencyStopAt,
       lastEmergencyStopReason: internal.lastEmergencyStopReason,
@@ -320,8 +345,10 @@ const make = Effect.fn("ComputerUseService.make")(function* (
         ...current,
         activeController: null,
         approvedThreads: new Set(),
+        allAppsThreads: new Set(),
         approvedAppsByThread: new Map(),
         lastTransformByThread: new Map(),
+        targetAppByThread: new Map(),
         pendingApprovals: new Map(),
         lastEmergencyStopAt: stoppedAt,
         lastEmergencyStopReason: reason,
@@ -355,6 +382,29 @@ const make = Effect.fn("ComputerUseService.make")(function* (
     });
   });
 
+  const setTargetApp = (threadId: ThreadId, executableName: string | null) =>
+    Ref.update(stateRef, (state) => {
+      const next = new Map(state.targetAppByThread);
+      const app = normalizeAppExecutable(executableName ?? "");
+      // Explorer owns the taskbar and Start button, which lead to some other window.
+      if (app && app !== "explorer.exe") next.set(threadId, app);
+      else next.delete(threadId);
+      return { ...state, targetAppByThread: next };
+    });
+
+  const foregroundOrNull = driver.getForegroundWindow().pipe(Effect.orElseSucceed(() => null));
+
+  // Answering an approval in Par6 brings Par6 to the front. Put back what was there before.
+  const restoreForeground = Effect.fn("ComputerUseService.restoreForeground")(function* (
+    previous: ComputerUseWindow | null,
+  ) {
+    if (previous === null || previous.elevated) return;
+    const current = yield* foregroundOrNull;
+    if (current?.id === previous.id) return;
+    // Best effort: keyboard actions check the foreground again before sending anything.
+    yield* driver.focusWindow({ windowId: previous.id }).pipe(Effect.ignore);
+  });
+
   const requestHumanApproval = Effect.fn("ComputerUseService.requestHumanApproval")(function* (
     caller: ComputerUseCaller,
     input: {
@@ -365,6 +415,7 @@ const make = Effect.fn("ComputerUseService.make")(function* (
       readonly windowTitle: string | null;
     },
   ) {
+    const previousForeground = yield* foregroundOrNull;
     const deferred = yield* Deferred.make<boolean>();
     const requestedAt = yield* nowIso;
     const requestId = yield* Ref.modify(stateRef, (current) => {
@@ -418,6 +469,7 @@ const make = Effect.fn("ComputerUseService.make")(function* (
         reason: `User denied computer-use approval: ${input.summary}`,
       });
     }
+    yield* restoreForeground(previousForeground);
   });
 
   const assertPermissionsAndAcquireLock = Effect.fn(
@@ -532,7 +584,7 @@ const make = Effect.fn("ComputerUseService.make")(function* (
     if (!normalized) return;
     const current = yield* Ref.get(stateRef);
     const threadApps = current.approvedAppsByThread.get(caller.threadId);
-    if (threadApps?.has(normalized)) {
+    if (current.allAppsThreads.has(caller.threadId) || threadApps?.has(normalized)) {
       yield* Ref.update(stateRef, (state) =>
         state.activeController?.threadId === caller.threadId
           ? {
@@ -673,6 +725,13 @@ const make = Effect.fn("ComputerUseService.make")(function* (
     },
   ) {
     const win = yield* driver.getForegroundWindow();
+    const targetApp = (yield* Ref.get(stateRef)).targetAppByThread.get(caller.threadId);
+    if (targetApp && normalizeAppExecutable(win?.executableName ?? "") !== targetApp) {
+      return yield* new ComputerUseError({
+        code: "window_not_focused",
+        reason: `Nothing was sent: "${win?.title || win?.executableName || "no window"}" is in front, not ${targetApp}. Call computer_focus_window on the window you meant.`,
+      });
+    }
     if (win?.elevated) {
       return yield* new ComputerUseError({
         code: "elevated_window",
@@ -721,10 +780,14 @@ const make = Effect.fn("ComputerUseService.make")(function* (
       const releasedController = state.activeController?.threadId === threadId;
       const nextApprovedThreads = new Set(state.approvedThreads);
       nextApprovedThreads.delete(threadId);
+      const nextAllApps = new Set(state.allAppsThreads);
+      nextAllApps.delete(threadId);
       const nextApps = new Map(state.approvedAppsByThread);
       nextApps.delete(threadId);
       const nextTransforms = new Map(state.lastTransformByThread);
       nextTransforms.delete(threadId);
+      const nextTargets = new Map(state.targetAppByThread);
+      nextTargets.delete(threadId);
       const nextPending = new Map(state.pendingApprovals);
       const cancelledEntries: Array<PendingApprovalEntry> = [];
       for (const [id, entry] of state.pendingApprovals) {
@@ -739,8 +802,10 @@ const make = Effect.fn("ComputerUseService.make")(function* (
           ...state,
           activeController: releasedController ? null : state.activeController,
           approvedThreads: nextApprovedThreads,
+          allAppsThreads: nextAllApps,
           approvedAppsByThread: nextApps,
           lastTransformByThread: nextTransforms,
+          targetAppByThread: nextTargets,
           pendingApprovals: nextPending,
         },
       ] as const;
@@ -758,13 +823,26 @@ const make = Effect.fn("ComputerUseService.make")(function* (
   const respondApproval = Effect.fn("ComputerUseService.respondApproval")(function* (input: {
     readonly requestId: string;
     readonly approved: boolean;
+    readonly allowThread?: boolean | undefined;
   }) {
     const entry = yield* Ref.modify(stateRef, (state) => {
       const found = state.pendingApprovals.get(input.requestId);
       if (!found) return [undefined, state] as const;
       const nextPending = new Map(state.pendingApprovals);
       nextPending.delete(input.requestId);
-      return [found, { ...state, pendingApprovals: nextPending }] as const;
+      // Sensitive actions are confirmed one by one, whatever was allowed before.
+      const allowThread =
+        input.approved && input.allowThread && found.request.kind !== "sensitive_action";
+      return [
+        found,
+        {
+          ...state,
+          pendingApprovals: nextPending,
+          allAppsThreads: allowThread
+            ? new Set(state.allAppsThreads).add(found.request.threadId)
+            : state.allAppsThreads,
+        },
+      ] as const;
     });
     if (!entry) {
       return yield* new ComputerUseError({
@@ -782,7 +860,12 @@ const make = Effect.fn("ComputerUseService.make")(function* (
     Effect.gen(function* () {
       if (!nextSettings.enableComputerUse) {
         const current = yield* Ref.get(stateRef);
-        if (current.activeController !== null || current.pendingApprovals.size > 0) {
+        // Also ends grants left over from a released thread.
+        if (
+          current.activeController !== null ||
+          current.pendingApprovals.size > 0 ||
+          current.approvedThreads.size > 0
+        ) {
           yield* emergencyStop("Computer use was turned off in Settings.");
         } else {
           yield* publishState();
@@ -889,7 +972,12 @@ const make = Effect.fn("ComputerUseService.make")(function* (
         { x: input.x, y: input.y },
         input.coordinateSpace ?? "screenshot",
       );
-      yield* inspectAndAuthorizePoint(caller, "computer_click", point, input.requiresConfirmation);
+      const win = yield* inspectAndAuthorizePoint(
+        caller,
+        "computer_click",
+        point,
+        input.requiresConfirmation,
+      );
       yield* withInputSafety(
         epoch,
         driver.mouseClick({
@@ -899,6 +987,7 @@ const make = Effect.fn("ComputerUseService.make")(function* (
           doubleClick: input.doubleClick ?? false,
         }),
       );
+      yield* setTargetApp(caller.threadId, win?.executableName ?? null);
       return { ok: true, screenX: point.x, screenY: point.y };
     }),
 
@@ -912,7 +1001,7 @@ const make = Effect.fn("ComputerUseService.make")(function* (
       );
       const to = yield* resolveTargetPoint(caller.threadId, { x: input.toX, y: input.toY }, space);
       yield* inspectAndAuthorizePoint(caller, "computer_drag", from, input.requiresConfirmation);
-      yield* inspectAndAuthorizePoint(caller, "computer_drag", to);
+      const dropWindow = yield* inspectAndAuthorizePoint(caller, "computer_drag", to);
       yield* withInputSafety(
         epoch,
         driver.mouseDrag({
@@ -924,6 +1013,7 @@ const make = Effect.fn("ComputerUseService.make")(function* (
           steps: input.steps ?? 12,
         }),
       );
+      yield* setTargetApp(caller.threadId, dropWindow?.executableName ?? null);
       return { ok: true, screenX: to.x, screenY: to.y };
     }),
 
@@ -949,22 +1039,27 @@ const make = Effect.fn("ComputerUseService.make")(function* (
 
     typeText: Effect.fn("ComputerUseService.typeText")(function* (caller, input) {
       const epoch = yield* assertPermissionsAndAcquireLock(caller, "computer_type_text");
-      yield* inspectAndAuthorizeForeground(caller, "computer_type_text", {
+      const win = yield* inspectAndAuthorizeForeground(caller, "computer_type_text", {
         explicitConfirmation: input.requiresConfirmation,
       });
-      yield* withInputSafety(
+      const { pasted } = yield* withInputSafety(
         epoch,
         driver.typeText({
           text: input.text,
           delayMs: input.delayMs ?? 0,
+          expectedProcessId: win?.processId,
         }),
       );
-      return { ok: true, detail: `Typed ${input.text.length} character(s).` };
+      const method = pasted ? "clipboard paste" : "key events";
+      return {
+        ok: true,
+        detail: `Typed ${input.text.length} character(s) by ${method} (build ${BUILD}).`,
+      };
     }),
 
     pressKeys: Effect.fn("ComputerUseService.pressKeys")(function* (caller, input) {
       const epoch = yield* assertPermissionsAndAcquireLock(caller, "computer_press_keys");
-      yield* inspectAndAuthorizeForeground(caller, "computer_press_keys", {
+      const win = yield* inspectAndAuthorizeForeground(caller, "computer_press_keys", {
         explicitConfirmation: input.requiresConfirmation,
         keys: input.keys,
       });
@@ -973,8 +1068,10 @@ const make = Effect.fn("ComputerUseService.make")(function* (
         driver.pressKeys({
           keys: input.keys,
           holdMs: input.holdMs ?? 25,
+          expectedProcessId: win?.processId,
         }),
       );
+      if (switchesWindow(input.keys)) yield* setTargetApp(caller.threadId, null);
       return { ok: true, detail: `Pressed ${input.keys.join("+")}.` };
     }),
 
@@ -1055,6 +1152,7 @@ const make = Effect.fn("ComputerUseService.make")(function* (
         });
       }
       const focused = yield* withInputSafety(epoch, driver.focusWindow({ windowId: target.id }));
+      yield* setTargetApp(caller.threadId, focused.executableName);
       return { ok: true, window: focused };
     }),
 
@@ -1073,6 +1171,7 @@ const make = Effect.fn("ComputerUseService.make")(function* (
           args: input.args ?? [],
         }),
       );
+      yield* setTargetApp(caller.threadId, appName);
       return {
         ok: true,
         processId: opened.processId,

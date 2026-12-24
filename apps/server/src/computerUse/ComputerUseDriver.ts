@@ -59,10 +59,13 @@ export class ComputerUseDriver extends Context.Service<
     readonly typeText: (input: {
       readonly text: string;
       readonly delayMs: number;
-    }) => Effect.Effect<void, ComputerUseError>;
+      /** Stop if the foreground window stops belonging to this process. */
+      readonly expectedProcessId?: number | undefined;
+    }) => Effect.Effect<{ readonly pasted: boolean }, ComputerUseError>;
     readonly pressKeys: (input: {
       readonly keys: ReadonlyArray<string>;
       readonly holdMs: number;
+      readonly expectedProcessId?: number | undefined;
     }) => Effect.Effect<void, ComputerUseError>;
     readonly listWindows: (input: {
       readonly includeMinimized: boolean;
@@ -119,7 +122,7 @@ export const makeUnsupportedDriver = (platform: string) => {
       return yield* failUnsupported<void>();
     }),
     typeText: Effect.fnUntraced(function* () {
-      return yield* failUnsupported<void>();
+      return yield* failUnsupported<{ readonly pasted: boolean }>();
     }),
     pressKeys: Effect.fnUntraced(function* () {
       return yield* failUnsupported<void>();

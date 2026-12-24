@@ -234,6 +234,7 @@ export function makeFakeComputerUseDriver(
       yield* assertNotElevated(windows.find((win) => win.focused) ?? null);
       yield* consumeInjectedFailure({ key: "shift" });
       actions.push({ type: "typeText", text, delayMs });
+      return { pasted: false };
     }),
     pressKeys: Effect.fnUntraced(function* ({ keys, holdMs }) {
       yield* assertNotElevated(windows.find((win) => win.focused) ?? null);

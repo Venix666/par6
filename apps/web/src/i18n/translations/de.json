@@ -15806,6 +15806,13 @@
   "621021b6869e6327": "Not-Aus-Tastenkürzel auf Standard zurücksetzen",
   "1ee1ec5c6f9c79b9": "Not-Aus-Tastenkürzel",
   "dce5f7209e944955": "Computersteuerung ist auf diesem Host nicht verfügbar",
+  "deb30f01a0c4c128": [
+    "Build der Computersteuerung: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "4e02b2e51c7b4230": [
     "Globales Tastenkürzel, um die Computersteuerung durch Agenten sofort zu stoppen. Standard:",
     " ",
@@ -15837,6 +15844,7 @@
     ". Genehmige nur, wenn das Gerät vor dir diesen Code anzeigt."
   ],
   "7c5eb60743d53f71": "Ablehnen",
+  "b5b9e8d29fb1edfc": "Für diesen Thread erlauben",
   "4fc92c62a4361578": [
     "Vertrauenswürdig seit",
     " ",
@@ -21286,6 +21294,7 @@
   "d0eb90f0a42166b7": "Nicht erlauben",
   "c23c1f8ee3808edb": "Erlauben",
   "c57937496ff7b39a": "Agent steuert deinen Computer",
+  "47b7f015bdd220f4": "Alle Apps erlaubt",
   "bb54549f70c0fa56": [
     {
       "i": 1,

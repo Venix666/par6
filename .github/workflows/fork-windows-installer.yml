@@ -49,6 +49,7 @@ jobs:
       - name: Build installer
         env:
           T3CODE_DESKTOP_UNTRUSTED_BUNDLE: "true"
+          PAR6_BUILD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: node scripts/build-desktop-artifact.ts --platform win --target nsis --arch x64 --verbose --keep-stage
 
       - name: List packaged files
@@ -58,6 +59,30 @@ jobs:
           Get-ChildItem "$env:TEMP" -Directory -Filter 't3code-desktop-win-stage-*' |
             ForEach-Object { Get-ChildItem (Join-Path $_.FullName 'app/dist/win-unpacked') -Recurse -File } |
             ForEach-Object { $_.FullName }
+
+      # Same files as the installer, unzipped: the marker makes the app keep its data
+      # beside itself and leave an installed Par3 alone (apps/desktop/src/app/DesktopPortable.ts).
+      - name: Assemble portable Par6
+        shell: pwsh
+        run: |
+          $unpacked = (Get-ChildItem "$env:TEMP" -Directory -Filter 't3code-desktop-win-stage-*' |
+            ForEach-Object { Join-Path $_.FullName 'app/dist/win-unpacked' } |
+            Where-Object { Test-Path $_ } | Select-Object -First 1)
+          if (-not $unpacked) { throw 'win-unpacked not found' }
+          New-Item -ItemType Directory -Force release/portable | Out-Null
+          Copy-Item -Recurse "$unpacked/*" release/portable
+          $exe = @(Get-ChildItem release/portable -File -Filter 'Par3*.exe')
+          if ($exe.Count -ne 1) { throw "expected one app executable, found $($exe.Count)" }
+          Rename-Item $exe[0].FullName 'Par6.exe'
+          New-Item -ItemType File release/portable/par6-portable | Out-Null
+
+      - name: Upload portable build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: par6-windows-x64-portable
+          path: release/portable
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Upload installer
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

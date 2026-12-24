@@ -53,6 +53,7 @@ const VALID_ERROR_CODES: ReadonlySet<string> = new Set([
   "approval_timeout",
   "emergency_stopped",
   "elevated_window",
+  "window_not_focused",
   "unsupported_platform",
   "invalid_input",
   "driver_error",
@@ -219,7 +220,11 @@ class WindowsWorkerClient {
     });
   }
 
-  private callRaw<T>(method: string, params: Record<string, unknown> = {}): Promise<T> {
+  private callRaw<T>(
+    method: string,
+    params: Record<string, unknown> = {},
+    timeoutMs = WORKER_RPC_TIMEOUT_MS,
+  ): Promise<T> {
     return new Promise<T>((resolve, reject) => {
       const child = this.child;
       if (!child || !child.stdin || child.exitCode !== null || child.killed) {
@@ -240,7 +245,7 @@ class WindowsWorkerClient {
             reason: `Windows computer-use operation "${method}" timed out.`,
           }),
         );
-      }, WORKER_RPC_TIMEOUT_MS);
+      }, timeoutMs);
       this.pending.set(id, {
         resolve: resolve as (value: unknown) => void,
         reject,
@@ -250,9 +255,13 @@ class WindowsWorkerClient {
     });
   }
 
-  async call<T>(method: string, params: Record<string, unknown> = {}): Promise<T> {
+  async call<T>(
+    method: string,
+    params: Record<string, unknown> = {},
+    timeoutMs?: number,
+  ): Promise<T> {
     await this.ensureWorker();
-    return this.callRaw<T>(method, params);
+    return this.callRaw<T>(method, params, timeoutMs);
   }
 
   async setHotkey(
@@ -334,9 +343,10 @@ const callWorker = <T>(
   client: WindowsWorkerClient,
   method: string,
   params: Record<string, unknown> = {},
+  timeoutMs?: number,
 ): Effect.Effect<T, ComputerUseError> =>
   Effect.tryPromise({
-    try: () => client.call<T>(method, params),
+    try: () => client.call<T>(method, params, timeoutMs),
     catch: (cause) =>
       isComputerUseError(cause)
         ? cause
@@ -392,7 +402,10 @@ const makeWindowsDriver = Effect.gen(function* () {
       yield* callWorker(client, "mouseScroll", input);
     }),
     typeText: Effect.fnUntraced(function* (input) {
-      yield* callWorker(client, "typeText", input);
+      // Typing is paced per character, so long text needs more than the default deadline.
+      const perCharacterMs = Math.max(input.delayMs, 10) + 20;
+      const timeoutMs = WORKER_RPC_TIMEOUT_MS + input.text.length * perCharacterMs;
+      return yield* callWorker<{ readonly pasted: boolean }>(client, "typeText", input, timeoutMs);
     }),
     pressKeys: Effect.fnUntraced(function* (input) {
       yield* callWorker(client, "pressKeys", input);

@@ -318,7 +318,7 @@ describe("ComputerUseService", () => {
         // notepad.exe is already approved for this thread so click runs without another prompt.
         yield* harness.service.click(caller, { x: 220, y: 220, coordinateSpace: "screen" });
 
-        // 4. typeText on a newly focused unapproved app prompts for new_app and remembers it.
+        // 4. Keyboard input is refused when another app took the front, until the agent picks it.
         const editor = makeWindow({
           id: "1003",
           title: "Editor",
@@ -328,12 +328,17 @@ describe("ComputerUseService", () => {
         });
         harness.driver.setWindows([editor]);
 
-        const typeFiber = yield* Effect.forkChild(
-          harness.service.typeText(caller, { text: "hello" }),
+        const stolen = yield* Effect.flip(harness.service.typeText(caller, { text: "hello" }));
+        expect(stolen.code).toBe("window_not_focused");
+        expect(harness.driver.actions.filter((a) => a.type === "typeText")).toHaveLength(0);
+
+        const editorFiber = yield* Effect.forkChild(
+          harness.service.focusWindow(caller, { executableName: "code.exe" }),
         );
-        const typeReq = yield* harness.approveNext("new_app");
-        expect(typeReq.appName).toBe("code.exe");
-        yield* Fiber.join(typeFiber);
+        const editorReq = yield* harness.approveNext("new_app");
+        expect(editorReq.appName).toBe("code.exe");
+        yield* Fiber.join(editorFiber);
+        yield* harness.service.typeText(caller, { text: "hello" });
 
         // Already approved for this thread; succeeds without prompting.
         yield* harness.service.typeText(caller, { text: "world" });
@@ -403,8 +408,12 @@ describe("ComputerUseService", () => {
             focused: true,
           }),
         ]);
-        const slack1 = yield* Effect.forkChild(harness.service.typeText(caller, { text: "hi" }));
+        const focus1 = yield* Effect.forkChild(
+          harness.service.focusWindow(caller, { executableName: "slack.exe" }),
+        );
         yield* harness.approveNext("new_app");
+        yield* Fiber.join(focus1);
+        const slack1 = yield* Effect.forkChild(harness.service.typeText(caller, { text: "hi" }));
         yield* harness.approveNext("sensitive_action");
         yield* Fiber.join(slack1);
 
@@ -421,8 +430,12 @@ describe("ComputerUseService", () => {
             focused: true,
           }),
         ]);
-        const pay1 = yield* Effect.forkChild(harness.service.typeText(caller, { text: "4242" }));
+        const focus2 = yield* Effect.forkChild(
+          harness.service.focusWindow(caller, { executableName: "browser.exe" }),
+        );
         yield* harness.approveNext("new_app");
+        yield* Fiber.join(focus2);
+        const pay1 = yield* Effect.forkChild(harness.service.typeText(caller, { text: "4242" }));
         yield* harness.approveNext("sensitive_action");
         yield* Fiber.join(pay1);
 
@@ -668,5 +681,68 @@ describe("ComputerUseService", () => {
           },
         ]);
       }),
+  );
+
+  it.effect("puts the previous window back in front after an approval is answered", () =>
+    Effect.gen(function* () {
+      const notepad = makeWindow({ id: "1001", focused: true });
+      const par6 = makeWindow({
+        id: "1002",
+        title: "Par6",
+        executableName: "Par6.exe",
+        focused: false,
+      });
+      const harness = yield* makeHarness({ driverOptions: { windows: [notepad, par6] } });
+      const caller = makeCaller();
+
+      const typeFiber = yield* Effect.forkChild(harness.service.typeText(caller, { text: "hi" }));
+      const request = yield* harness.awaitNextApproval();
+      // Clicking Allow brings Par6 to the front.
+      harness.driver.setWindows([
+        { ...notepad, focused: false },
+        { ...par6, focused: true },
+      ]);
+      yield* harness.service.respondApproval({ requestId: request.id, approved: true });
+      yield* harness.approveNext("new_app", (req) => req.appName === "notepad.exe");
+      yield* Fiber.join(typeFiber);
+
+      expect(
+        harness.driver.actions.filter((a) => a.type === "focusWindow" || a.type === "typeText"),
+      ).toEqual([
+        { type: "focusWindow", windowId: "1001" },
+        { type: "typeText", text: "hi", delayMs: 0 },
+      ]);
+    }),
+  );
+
+  it.effect("skips app prompts, but not sensitive ones, once allowed for the thread", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness();
+      const caller = makeCaller();
+
+      const openFiber = yield* Effect.forkChild(
+        harness.service.openApp(caller, { app: "notepad.exe" }),
+      );
+      const first = yield* harness.awaitNextApproval();
+      yield* harness.service.respondApproval({
+        requestId: first.id,
+        approved: true,
+        allowThread: true,
+      });
+      yield* Fiber.join(openFiber);
+      yield* harness.service.openApp(caller, { app: "mspaint.exe" });
+      yield* harness.service.openApp(caller, { app: "notepad.exe" });
+
+      const sensitive = yield* Effect.forkChild(
+        harness.service.pressKeys(caller, { keys: ["shift", "delete"] }),
+      );
+      yield* harness.denyNext("sensitive_action");
+      yield* Effect.flip(Fiber.join(sensitive));
+
+      yield* harness.service.emergencyStop();
+      const after = yield* Effect.forkChild(harness.service.listDisplays(caller, {}));
+      yield* harness.denyNext("initial_control");
+      expect((yield* Effect.flip(Fiber.join(after))).code).toBe("approval_denied");
+    }),
   );
 });

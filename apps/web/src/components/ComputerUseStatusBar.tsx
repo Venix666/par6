@@ -53,7 +53,12 @@ function ApprovalCard({
   readonly environmentLabel: string | null;
   readonly approval: ComputerUseApprovalRequest;
   readonly canOperate: boolean;
-  readonly onRespond: (environmentId: EnvironmentId, requestId: string, approved: boolean) => void;
+  readonly onRespond: (
+    environmentId: EnvironmentId,
+    requestId: string,
+    approved: boolean,
+    allowThread?: boolean,
+  ) => void;
   readonly pending: boolean;
 }) {
   const gt = useGT();
@@ -94,6 +99,16 @@ function ApprovalCard({
           >
             <T>Deny</T>
           </Button>
+          {approval.kind !== "sensitive_action" ? (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={!canOperate || pending}
+              onClick={() => onRespond(environmentId, approval.id, true, true)}
+            >
+              <T>Allow for this thread</T>
+            </Button>
+          ) : null}
           <Button
             size="sm"
             variant="default"
@@ -165,6 +180,7 @@ function EnvironmentComputerUseStatus({
     targetEnvId: EnvironmentId,
     requestId: string,
     approved: boolean,
+    allowThread?: boolean,
   ) => {
     const pendingKey = approvalPendingKey(targetEnvId, requestId);
     setPendingRequestIds((current) => {
@@ -174,7 +190,7 @@ function EnvironmentComputerUseStatus({
     });
     const result = await respondApproval({
       environmentId: targetEnvId,
-      input: { requestId, approved },
+      input: { requestId, approved, ...(allowThread ? { allowThread } : {}) },
     });
     setPendingRequestIds((current) => {
       const next = new Set(current);
@@ -214,6 +230,11 @@ function EnvironmentComputerUseStatus({
                     {environmentLabel}
                   </Badge>
                 ) : null}
+                {activeController.allAppsAllowed ? (
+                  <Badge variant="warning" size="sm">
+                    <T>All apps allowed</T>
+                  </Badge>
+                ) : null}
                 <Kbd variant="outline">{state.emergencyStopShortcut}</Kbd>
               </div>
               <p className="truncate text-xs text-muted-foreground">
@@ -251,8 +272,8 @@ function EnvironmentComputerUseStatus({
             approval={approval}
             canOperate={canOperate}
             pending={pendingRequestIds.has(pendingKey)}
-            onRespond={(targetEnvId, requestId, approved) =>
-              void handleRespond(targetEnvId, requestId, approved)
+            onRespond={(targetEnvId, requestId, approved, allowThread) =>
+              void handleRespond(targetEnvId, requestId, approved, allowThread)
             }
           />
         );
