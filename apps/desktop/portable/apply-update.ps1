@@ -5,12 +5,14 @@
 # last, so an interrupted run can never start a half-copied app.
 param(
   [Parameter(Mandatory)][string]$Target,
-  [string]$Source = $PSScriptRoot,
+  [string]$Source,
   [switch]$Rollback,
   [switch]$Relaunch,
   [int]$WaitSeconds = 60
 )
 $ErrorActionPreference = 'Stop'
+# Set here: Windows PowerShell leaves $PSScriptRoot empty in a parameter default under -File.
+if (-not $Source) { $Source = $PSScriptRoot }
 
 $restoreName = 'Restore previous Par6.cmd'
 $Target = [IO.Path]::GetFullPath($Target).TrimEnd('\', '/')
