@@ -220,6 +220,55 @@ const OpenInputDesktop = user32.func("__stdcall", "OpenInputDesktop", "void *", 
 const CloseDesktop = user32.func("__stdcall", "CloseDesktop", "bool", ["void *"]);
 const GetAsyncKeyState = user32.func("__stdcall", "GetAsyncKeyState", "int16", ["int"]);
 
+const CreateWindowExW = user32.func("__stdcall", "CreateWindowExW", "void *", [
+  "uint32",
+  "str16",
+  "str16",
+  "uint32",
+  "int",
+  "int",
+  "int",
+  "int",
+  "intptr_t",
+  "void *",
+  "void *",
+  "void *",
+]);
+const DestroyWindow = user32.func("__stdcall", "DestroyWindow", "bool", ["void *"]);
+const OpenClipboard = user32.func("__stdcall", "OpenClipboard", "bool", ["void *"]);
+const CloseClipboard = user32.func("__stdcall", "CloseClipboard", "bool", []);
+const EmptyClipboard = user32.func("__stdcall", "EmptyClipboard", "bool", []);
+const EnumClipboardFormats = user32.func("__stdcall", "EnumClipboardFormats", "uint32", ["uint32"]);
+const GetClipboardData = user32.func("__stdcall", "GetClipboardData", "void *", ["uint32"]);
+const SetClipboardData = user32.func("__stdcall", "SetClipboardData", "void *", [
+  "uint32",
+  "void *",
+]);
+const GetClipboardSequenceNumber = user32.func(
+  "__stdcall",
+  "GetClipboardSequenceNumber",
+  "uint32",
+  [],
+);
+const RegisterClipboardFormatW = user32.func("__stdcall", "RegisterClipboardFormatW", "uint32", [
+  "str16",
+]);
+const GlobalAlloc = kernel32.func("__stdcall", "GlobalAlloc", "void *", ["uint32", "size_t"]);
+const GlobalFree = kernel32.func("__stdcall", "GlobalFree", "void *", ["void *"]);
+const GlobalSize = kernel32.func("__stdcall", "GlobalSize", "size_t", ["void *"]);
+const GlobalLock = kernel32.func("__stdcall", "GlobalLock", "void *", ["void *"]);
+const GlobalUnlock = kernel32.func("__stdcall", "GlobalUnlock", "bool", ["void *"]);
+const ReadMemory = kernel32.func("__stdcall", "RtlMoveMemory", "void", [
+  koffi.out(koffi.pointer("uint8")),
+  "void *",
+  "size_t",
+]);
+const WriteMemory = kernel32.func("__stdcall", "RtlMoveMemory", "void", [
+  "void *",
+  koffi.pointer("uint8"),
+  "size_t",
+]);
+
 // Gdi32 bindings
 const CreateCompatibleDC = gdi32.func("__stdcall", "CreateCompatibleDC", "void *", ["void *"]);
 const DeleteDC = gdi32.func("__stdcall", "DeleteDC", "bool", ["void *"]);
@@ -334,6 +383,7 @@ const DWMWA_CLOAKED = 14;
 const DESKTOP_READOBJECTS = 0x0001;
 const WM_HOTKEY = 0x0312;
 const PM_REMOVE = 0x0001;
+const PM_NOREMOVE = 0x0000;
 const MOD_ALT = 0x0001;
 const MOD_CONTROL = 0x0002;
 const MOD_SHIFT = 0x0004;
@@ -341,8 +391,14 @@ const MOD_WIN = 0x0008;
 const MOD_NOREPEAT = 0x4000;
 const HOTKEY_ID = 0x5033;
 const FOCUS_WAIT_MS = 500;
-// Windows 11 Notepad drops characters when Unicode input arrives back to back.
 const MIN_TYPE_DELAY_MS = 10;
+// Time the target gets to read the clipboard before the previous contents come back.
+const PASTE_SETTLE_MS = 500;
+const CF_UNICODETEXT = 13;
+// Handle-based formats cannot be copied as memory; Windows rebuilds bitmaps from the DIB.
+const UNCOPYABLE_CLIPBOARD_FORMATS = new Set([2, 3, 9, 14, 0x80, 0x82, 0x83, 0x8e]);
+const GMEM_MOVEABLE = 0x0002;
+const HWND_MESSAGE = -3;
 
 const ELEVATED_SYSTEM_EXES = new Set(["consent.exe", "credentialuibroker.exe"]);
 
@@ -1317,12 +1373,107 @@ function mouseScroll({ x, y, deltaX, deltaY }) {
   return { ok: true };
 }
 
+// Sent messages (another app emptying the clipboard) are only handled while peeking.
+function handleSentMessages() {
+  const msg = { hwnd: null, message: 0, wParam: 0, lParam: 0, time: 0, pt: { x: 0, y: 0 } };
+  PeekMessageW(msg, null, 0, 0, PM_NOREMOVE);
+}
+
+async function withClipboard(owner, run) {
+  const deadline = Date.now() + FOCUS_WAIT_MS;
+  while (!OpenClipboard(owner)) {
+    if (Date.now() >= deadline) {
+      throw makeWorkerError("driver_error", "Another app is holding the clipboard.");
+    }
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  try {
+    return run();
+  } finally {
+    CloseClipboard();
+  }
+}
+
+function readClipboard() {
+  const entries = [];
+  for (let format = EnumClipboardFormats(0); format; format = EnumClipboardFormats(format)) {
+    if (UNCOPYABLE_CLIPBOARD_FORMATS.has(format) || (format >= 0x300 && format <= 0x3ff)) continue;
+    const handle = GetClipboardData(format);
+    if (!handle) continue;
+    const size = Number(GlobalSize(handle));
+    const pointer = size > 0 ? GlobalLock(handle) : null;
+    if (!pointer) continue;
+    const data = Buffer.alloc(size);
+    ReadMemory(data, pointer, size);
+    GlobalUnlock(handle);
+    entries.push({ format, data });
+  }
+  return entries;
+}
+
+function writeClipboard(entries) {
+  // Keeps this traffic out of clipboard history and cloud clipboard sync.
+  const exclude = RegisterClipboardFormatW("ExcludeClipboardContentFromMonitorProcessing");
+  if (!EmptyClipboard()) return false;
+  const marked = [...entries, { format: exclude, data: Buffer.alloc(1) }];
+  return marked.every(({ format, data }) => {
+    const handle = GlobalAlloc(GMEM_MOVEABLE, data.length);
+    const pointer = handle ? GlobalLock(handle) : null;
+    if (!pointer) return false;
+    WriteMemory(pointer, data, data.length);
+    GlobalUnlock(handle);
+    if (SetClipboardData(format, handle)) return true;
+    GlobalFree(handle);
+    return false;
+  });
+}
+
+// Windows 11 Notepad corrupts injected Unicode key events, so such text is pasted instead.
+async function pasteText(text, expectedProcessId, startGen) {
+  const owner = CreateWindowExW(0, "STATIC", "", 0, 0, 0, 0, 0, HWND_MESSAGE, null, null, null);
+  if (!owner) throw makeWorkerError("driver_error", "Could not prepare the clipboard.");
+  let previous = null;
+  let sequence = 0;
+  try {
+    const data = Buffer.from(`${text.replace(/\n/g, "\r\n")}\0`, "utf16le");
+    await withClipboard(owner, () => {
+      previous = readClipboard();
+      const written = writeClipboard([{ format: CF_UNICODETEXT, data }]);
+      sequence = GetClipboardSequenceNumber();
+      if (!written) throw makeWorkerError("driver_error", "Could not write to the clipboard.");
+    });
+    checkAborted(startGen);
+    assertExpectedForeground(expectedProcessId, "Nothing was typed.");
+    await pressKeys({ keys: ["ctrl", "v"] }, startGen);
+    handleSentMessages();
+  } finally {
+    try {
+      if (previous) {
+        // Not abortable: restoring early would make the target paste the old contents.
+        await new Promise((resolve) => setTimeout(resolve, PASTE_SETTLE_MS));
+        handleSentMessages();
+        await withClipboard(owner, () => {
+          // Something newer was copied meanwhile; leave it.
+          if (GetClipboardSequenceNumber() === sequence) writeClipboard(previous);
+        });
+      }
+    } finally {
+      DestroyWindow(owner);
+    }
+  }
+}
+
 async function typeText({ text, delayMs, expectedProcessId }, startGen) {
   assertTargetWindowSafe(getForegroundWindow());
   const normalized = String(text).replace(/\r\n/g, "\n");
   const delay = Math.max(MIN_TYPE_DELAY_MS, Math.min(200, Math.round(delayMs || 0)));
 
-  for (let i = 0; i < normalized.length; i++) {
+  // Trailing newlines stay real Enter presses, so a message or command is still submitted.
+  const body = normalized.replace(/\n+$/, "");
+  const pasted = /[^\x00-\x7f]/.test(body) ? body.length : 0;
+  if (pasted > 0) await pasteText(body, expectedProcessId, startGen);
+
+  for (let i = pasted; i < normalized.length; i++) {
     checkAborted(startGen);
     assertExpectedForeground(
       expectedProcessId,

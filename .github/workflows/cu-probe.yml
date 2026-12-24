@@ -1,0 +1,21 @@
+name: Computer use typing probe
+on:
+  pull_request:
+    branches: [fork/main]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: |
+            .github
+            apps/server/src/computerUse
+      - name: Type into a RichEdit control
+        shell: pwsh
+        run: |
+          npm install --prefix "$env:RUNNER_TEMP\koffi" koffi@3.3.6
+          node .github/cu-probe/run.cjs apps/server/src/computerUse/windowsComputerUseWorker.raw.cjs "$env:RUNNER_TEMP\koffi\node_modules\koffi"
