@@ -18,6 +18,7 @@ import * as SchemaTransformation from "effect/SchemaTransformation";
 import {
   EnvironmentId,
   ForwardCompatibleNullable,
+  NonNegativeInt,
   CliArgsString,
   ForwardCompatibleOptional,
   OmittedWhenNull,
@@ -1297,6 +1298,12 @@ export type WorktreeCleanup = typeof WorktreeCleanup.Type;
 export const SidekickChain = Schema.Array(ModelSelection).check(Schema.isMaxLength(6));
 export type SidekickChain = typeof SidekickChain.Type;
 
+/** Limits for one delegated sidekick task; 0 means no limit. */
+export const SidekickMaxSteps = NonNegativeInt;
+export const SidekickMaxCostUsd = Schema.Number.check(Schema.isGreaterThanOrEqualTo(0));
+export const SidekickMaxDepth = NonNegativeInt;
+export const SidekickMaxRunning = NonNegativeInt;
+
 export const PROJECT_SCOPED_SERVER_SETTING_KEYS = [
   "worktreeCleanup",
   "defaultModelSelection",
@@ -1314,6 +1321,10 @@ export const PROJECT_SCOPED_SERVER_SETTING_KEYS = [
   "reviewGuideModelSelection",
   "reviewGuideInstructions",
   "sidekickChain",
+  "sidekickMaxSteps",
+  "sidekickMaxCostUsd",
+  "sidekickMaxDepth",
+  "sidekickMaxRunning",
   "sourceControlWritingStyle",
   "removeAgentCreditsOnMerge",
   "branchNamingMode",
@@ -1357,6 +1368,10 @@ export const ProjectSettingsOverrides = Schema.Struct({
   reviewGuideModelSelection: Schema.optionalKey(Schema.NullOr(ModelSelection)),
   reviewGuideInstructions: Schema.optionalKey(TrimmedString),
   sidekickChain: Schema.optionalKey(SidekickChain),
+  sidekickMaxSteps: Schema.optionalKey(SidekickMaxSteps),
+  sidekickMaxCostUsd: Schema.optionalKey(SidekickMaxCostUsd),
+  sidekickMaxDepth: Schema.optionalKey(SidekickMaxDepth),
+  sidekickMaxRunning: Schema.optionalKey(SidekickMaxRunning),
   sourceControlWritingStyle: Schema.optionalKey(SourceControlWritingStyleSetting),
   removeAgentCreditsOnMerge: Schema.optionalKey(Schema.Boolean),
   branchNamingMode: Schema.optionalKey(BranchNamingMode),
@@ -1771,6 +1786,10 @@ export const ServerSettings = Schema.Struct({
   ),
   reviewGuideInstructions: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
   sidekickChain: SidekickChain.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
+  sidekickMaxSteps: SidekickMaxSteps.pipe(Schema.withDecodingDefault(Effect.succeed(0))),
+  sidekickMaxCostUsd: SidekickMaxCostUsd.pipe(Schema.withDecodingDefault(Effect.succeed(0))),
+  sidekickMaxDepth: SidekickMaxDepth.pipe(Schema.withDecodingDefault(Effect.succeed(0))),
+  sidekickMaxRunning: SidekickMaxRunning.pipe(Schema.withDecodingDefault(Effect.succeed(0))),
 
   pullRequestMergeMethod: Schema.NullOr(PullRequestMergeMethod).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
@@ -2514,6 +2533,10 @@ export const ServerSettingsPatch = Schema.Struct({
   reviewGuideModelSelection: Schema.optionalKey(Schema.NullOr(ModelSelection)),
   reviewGuideInstructions: Schema.optionalKey(TrimmedString),
   sidekickChain: Schema.optionalKey(SidekickChain),
+  sidekickMaxSteps: Schema.optionalKey(SidekickMaxSteps),
+  sidekickMaxCostUsd: Schema.optionalKey(SidekickMaxCostUsd),
+  sidekickMaxDepth: Schema.optionalKey(SidekickMaxDepth),
+  sidekickMaxRunning: Schema.optionalKey(SidekickMaxRunning),
   pullRequestMergeMethod: Schema.optionalKey(Schema.NullOr(PullRequestMergeMethod)),
   observability: Schema.optionalKey(
     Schema.Struct({

@@ -15316,5 +15316,7 @@
   "347dc19a9e8a851f": "Statut en attente",
   "70c19b23c2161635": "Ouvrir dans Jira",
   "b4659be7598a254a": "Impossible d’ouvrir le ticket",
-  "c4431974e2e28c5f": "Le ticket Jira n’a pas pu être ouvert."
+  "c4431974e2e28c5f": "Le ticket Jira n’a pas pu être ouvert.",
+  "74d0c9218d502f25": "Impossible de relancer l’agent",
+  "eac5a7ecccae659b": ["Aucune activité depuis ", ["time"]]
 }

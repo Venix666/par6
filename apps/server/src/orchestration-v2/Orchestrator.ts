@@ -857,6 +857,7 @@ function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
     case "delegated_task.remote.complete":
     case "delegated_task.remote.start":
     case "delegated_task.remote.stop":
+    case "delegated_task.quiet":
     case "delegated_task.wake-policy":
     case "delegated_task.completion-delivery.acknowledge":
     case "delegated_task.completion-delivery.dispose":
@@ -12903,6 +12904,44 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     }
   });
 
+  const dispatchDelegatedTaskQuiet = Effect.fn("orchestrationV2.dispatch.delegatedTaskQuiet")(
+    function* (
+      command: Extract<OrchestrationV2InternalCommand, { readonly type: "delegated_task.quiet" }>,
+      events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
+    ) {
+      const { subagents } = yield* projectionStore
+        .getThreadRecords(command.parentThreadId, ["subagents"], { subagentIds: [command.taskId] })
+        .pipe(
+          Effect.mapError(
+            (cause) => new OrchestratorProjectionError({ threadId: command.parentThreadId, cause }),
+          ),
+        );
+      const task = subagents.find(
+        (candidate) => candidate.id === command.taskId && candidate.origin === "app_owned",
+      );
+      // A task that settled since the check needs no warning.
+      if (task === undefined || isTerminalDelegatedTaskStatus(task.status)) return;
+      const now = yield* DateTime.now;
+      const { quietSince: _previous, ...rest } = task;
+      yield* emit(
+        events,
+        command,
+      )({
+        type: "subagent.updated",
+        threadId: command.parentThreadId,
+        ...(task.runId === null ? {} : { runId: task.runId }),
+        nodeId: task.id,
+        driver: task.driver,
+        occurredAt: now,
+        payload: {
+          ...rest,
+          ...(command.quietSince === null ? {} : { quietSince: command.quietSince }),
+          updatedAt: now,
+        },
+      });
+    },
+  );
+
   /** Runs a pending remote task: the queued run there that carries it started. */
   const dispatchRemoteDelegatedTaskStart = Effect.fn(
     "orchestrationV2.dispatch.remoteDelegatedTaskStart",
@@ -19598,6 +19637,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         break;
       case "delegated_task.remote.start":
         yield* dispatchRemoteDelegatedTaskStart(command, events);
+        break;
+      case "delegated_task.quiet":
+        yield* dispatchDelegatedTaskQuiet(command, events);
         break;
       case "delegated_task.remote.stop":
         yield* dispatchRemoteDelegatedTaskStop(command, events);

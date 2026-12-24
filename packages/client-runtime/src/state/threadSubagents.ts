@@ -1340,3 +1340,20 @@ export function deriveThreadSubagentsOverview(input: {
     settledCount,
   };
 }
+
+/** Sent to a silent sidekick when the user retries it; its run restarts on this. */
+export const QUIET_SIDEKICK_RETRY_PROMPT =
+  "You have shown no activity for a while. Continue the task from where you left off.";
+
+/** A running sidekick the server has flagged as silent, and the thread a retry goes to. */
+export function resolveQuietSidekick(
+  row: Pick<ThreadSubagentOverviewRow, "active" | "rawSubagent" | "childShell">,
+): {
+  readonly since: DateTime.Utc;
+  readonly target: Pick<OrchestrationV2ThreadShell, "id" | "runtimeMode" | "interactionMode">;
+} | null {
+  const since = row.rawSubagent?.quietSince;
+  return !row.active || since === undefined || row.childShell === null
+    ? null
+    : { since, target: row.childShell };
+}

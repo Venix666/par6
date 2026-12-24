@@ -25140,5 +25140,20 @@
       "i": 3,
       "v": "v"
     }
-  ]
+  ],
+  "6ed4230b6496ea81": "Límite de llamadas a herramientas por tarea de sidekick",
+  "e14797788503d876": "Desactivar el límite de llamadas a herramientas",
+  "986d122ef5558c2e": "Límite de gasto por sidekick en dólares estadounidenses",
+  "facbeb2c60c630b8": "Desactivar el límite de gasto",
+  "586c42f8b234b03e": "Profundidad máxima de sidekicks",
+  "95d8b80efcd8de94": "Desactivar el límite de profundidad",
+  "657f62d7b585a446": "Máximo de tareas delegadas en ejecución a la vez por hilo",
+  "f6045b90d8fcf9ea": "Desactivar el límite de tareas en ejecución",
+  "00da578d877427c2": "Límites de sidekick",
+  "1c90cd5e00a2eb80": "Una tarea de sidekick que alcanza un límite de llamadas o de gasto se detiene, y el hilo que la delegó recibe el motivo. Los límites de profundidad y de ejecución rechazan nuevas delegaciones. 0 significa sin límite. El gasto es una estimación y se desconoce en algunos proveedores.",
+  "2797f6f8c57b5a46": "sidekick límite tope presupuesto gasto coste pasos llamadas a herramientas descontrolado",
+  "eac5a7ecccae659b": ["Sin actividad desde las ", ["time"]],
+  "cfed2a9a4d249a68": ["Reintentar subagente ", ["threadTitle"]],
+  "05586ecec358d8b9": "No se pudo reintentar el subagente",
+  "1f6ef48c243d7dcf": "Reintentar subagente"
 }
