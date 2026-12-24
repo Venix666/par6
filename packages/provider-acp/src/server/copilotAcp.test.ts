@@ -3,7 +3,7 @@ import * as Effect from "effect/Effect";
 import type * as AcpSchema from "effect-acp/compat";
 import * as AcpErrors from "effect-acp/errors";
 
-import type { AcpAdapterV2ExtensionContext } from "./adapter.ts";
+import type { AcpAdapterExtensionContext } from "./adapter.ts";
 import {
   extractCopilotSubagentUpdate,
   isCopilotLostSessionError,
@@ -53,7 +53,7 @@ const registerRouting = () => {
       Effect.sync(() => {
         finished.push(notice);
       }),
-  } as unknown as AcpAdapterV2ExtensionContext;
+  } as unknown as AcpAdapterExtensionContext;
   return {
     routing,
     finished,

@@ -39,7 +39,20 @@ export default defineConfig({
   navigation: {
     sidebar: sidebarFromReadme(),
     actions: [{ href: "https://par3.paritylabs.co.za/download", label: "Download" }],
+    // The footer lists GitHub as a text link, like the marketing site.
+    repo: false,
   },
+  // Mirrors the marketing site footer in apps/marketing/src/layouts/Layout.astro.
+  footer: {
+    copyright: `© ${new Date().getFullYear()} Parity Labs (Pty) Ltd · MIT licensed · Based on T3 Code`,
+    links: [
+      { label: "GitHub", href: "https://github.com/Pho3niX90/par3" },
+      { label: "Download", href: "https://par3.paritylabs.co.za/download" },
+      { label: "Terms", href: "https://paritylabs.co.za/terms" },
+      { label: "Privacy", href: "https://paritylabs.co.za/privacy" },
+    ],
+  },
+  ai: { openInChat: false },
   feedback: false,
   // apps/marketing serves the site-wide robots.txt.
   seo: { robots: false },

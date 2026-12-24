@@ -9,6 +9,7 @@ export const fr: Messages = {
       "Par3 : le poste de pilotage pour agents de codage, avec Claude Code, Codex, OpenCode, Grok Build et Antigravity.",
     homeLabel: "Accueil Par3",
     docs: "Docs",
+    webApp: "Appli web",
     download: "Télécharger",
     githubLabel: "Par3 sur GitHub",
     language: "Langue",
@@ -121,7 +122,8 @@ export const fr: Messages = {
     nightly: "Nightly",
     intelNote: "Sur un Mac Intel ? {link}.",
     intelLink: "Téléchargez la version x64",
-    armNote: "Sur ARM ? Téléchargez le {deb} ou l'{appimage} arm64.",
+    linuxNote:
+      "Pour les mises à jour intégrées, installez le paquet .deb ou lancez directement l’AppImage. Les copies extraites ne peuvent pas se mettre à jour seules.",
     terminal: "Terminal",
     tryOnce: "Ou essayez-le sans rien installer :",
     allBuilds: "Toutes les versions sont sur la {link}",

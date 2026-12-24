@@ -9,6 +9,7 @@ export const de: Messages = {
       "Par3: die Steuerzentrale für Coding-Agents, mit Claude Code, Codex, OpenCode, Grok Build und Antigravity.",
     homeLabel: "Startseite von Par3",
     docs: "Doku",
+    webApp: "Web-App",
     download: "Download",
     githubLabel: "Par3 auf GitHub",
     language: "Sprache",
@@ -120,7 +121,8 @@ export const de: Messages = {
     nightly: "Nightly",
     intelNote: "Mac mit Intel-Chip? {link}.",
     intelLink: "Lade den x64-Build herunter",
-    armNote: "Auf ARM? Lade das {deb} oder {appimage} für arm64 herunter.",
+    linuxNote:
+      "Für Updates in der App installiere das .deb-Paket oder starte die AppImage-Datei direkt. Entpackte Kopien können sich nicht selbst aktualisieren.",
     terminal: "Terminal",
     tryOnce: "Oder einmal ohne Installation ausprobieren:",
     allBuilds: "Alle Builds findest du auf der {link}",

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalTimers:off globalFetch:off globalConsole:off preferSchemaOverJson:off - Host-side benchmark browser driver.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-timers, effecttsgo/global-fetch, effecttsgo/global-console -- Host-side benchmark browser driver.
 /**
  * Arm C: the Par3 web app served by a bench server, driven in Chromium the
  * way a user drives it. The clock starts at Enter in the composer; the turn is

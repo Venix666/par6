@@ -1,0 +1,17 @@
+[
+  "apps/mobile/src/features/observability/observe.test.ts",
+  "apps/mobile/src/features/threads/ThreadCostSection.test.tsx",
+  "apps/server/src/mcp/toolkits/conflicts/handlers.test.ts",
+  "apps/server/src/mcp/toolkits/vault/tools.test.ts",
+  "apps/server/src/orchestration-v2/ThreadSidekick.test.ts",
+  "apps/server/src/sync/SyncStore.test.ts",
+  "apps/server/src/usage/ThreadCostService.test.ts",
+  "apps/server/src/vault/VaultService.test.ts",
+  "apps/server/src/vcs/MergeConflictService.test.ts",
+  "apps/server/src/vcs/ThreadRepositories.test.ts",
+  "apps/web/src/components/chat/ThreadDetailsCost.browser.test.tsx",
+  "apps/web/src/components/chat/ThreadDetailsPanel.cost.browser.test.tsx",
+  "apps/web/src/components/settings/VaultSettings.browser.test.tsx",
+  "apps/web/src/lib/turnAttachments.test.ts",
+  "apps/web/src/planDraftStore.test.ts"
+]

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Host-side benchmark fixture builder.
+// oxlint-disable effecttsgo/node-builtin-import -- Host-side benchmark fixture builder.
 /**
  * Benchmark workloads and the fixture repository they run against. The repo is
  * generated from code, so every run and every arm starts from identical files.

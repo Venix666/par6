@@ -246,24 +246,21 @@ it.effect(
       const changes = yield* PubSub.unbounded<ServerSettingsValue>();
       const releaseStaleRead = yield* Deferred.make<void>();
       let readCount = 0;
-      const fakeSettings = Layer.succeed(ServerSettings.ServerSettingsService, {
-        managedPolicy: undefined,
-        start: Effect.void,
-        ready: Effect.void,
-        getSettings: Effect.gen(function* () {
-          readCount += 1;
-          if (readCount === 2) {
-            yield* Deferred.await(releaseStaleRead);
-          }
-          return { ...DEFAULT_SERVER_SETTINGS, telemetryEnabled: true };
-        }),
-        updateSettings: () => Effect.die(new Error("unused")),
-        updateProviderInstance: () => Effect.die(new Error("unused")),
-        updateProjectMcpServer: () => Effect.die(new Error("unused")),
-        withSettingsSnapshot: () => Effect.die(new Error("unused")),
-        streamChanges: Stream.fromPubSub(changes),
-        subscribeChanges: PubSub.subscribe(changes).pipe(Effect.map(Stream.fromSubscription)),
-      });
+      const fakeSettings = Layer.effect(
+        ServerSettings.ServerSettingsService,
+        Effect.map(ServerSettings.ServerSettingsService, (settings) => ({
+          ...settings,
+          getSettings: Effect.gen(function* () {
+            readCount += 1;
+            if (readCount === 2) {
+              yield* Deferred.await(releaseStaleRead);
+            }
+            return { ...DEFAULT_SERVER_SETTINGS, telemetryEnabled: true };
+          }),
+          streamChanges: Stream.fromPubSub(changes),
+          subscribeChanges: PubSub.subscribe(changes).pipe(Effect.map(Stream.fromSubscription)),
+        })),
+      ).pipe(Layer.provide(ServerSettings.ServerSettingsService.layerTest()));
       const layer = TelemetryConsent.layer.pipe(
         Layer.provide(fakeSettings),
         Layer.provide(ManagedPolicy.layerTest()),

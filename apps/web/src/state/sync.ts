@@ -19,11 +19,10 @@ import {
 import type { EnvironmentId } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
-import { msg } from "gt-react";
+import { getMessages, mSource, msg, type M } from "gt-react";
 import { useContext, useEffect, useEffectEvent, useRef } from "react";
 import { create } from "zustand";
 
-import { m } from "../i18n/messages";
 import { environmentPresentations } from "./presentation";
 import { serverEnvironment } from "./server";
 
@@ -79,7 +78,10 @@ export function retrySync() {
   useSyncRunnerStore.setState((state) => ({ retryNonce: state.retryNonce + 1 }));
 }
 
-export function describeCommandFailure(result: AtomCommandResult<unknown, unknown>): string {
+export function describeCommandFailure(
+  result: AtomCommandResult<unknown, unknown>,
+  m: M = mSource,
+): string {
   if (isAtomCommandInterrupted(result)) return m(msg("The request was cancelled."));
   const error = result._tag === "Failure" ? squashAtomCommandFailure(result) : null;
   return error instanceof Error && error.message.trim().length > 0
@@ -102,7 +104,8 @@ function makeTransport(registry: AtomRegistry.AtomRegistry) {
         { reportFailure: false },
       );
       if (result._tag === "Success") return result.value;
-      const message = describeCommandFailure(result);
+      const m = await getMessages();
+      const message = describeCommandFailure(result, m);
       note(environmentId, message);
       throw new Error(message);
     },
@@ -113,13 +116,14 @@ function makeTransport(registry: AtomRegistry.AtomRegistry) {
         { environmentId, input: { ops: [...ops] } },
         { reportFailure: false },
       );
+      const m = await getMessages();
       if (result._tag === "Success") {
         const rejected = result.value.results.find((outcome) => outcome.status === "rejected");
         if (rejected)
           note(environmentId, rejected.message ?? m(msg`${{ key: rejected.key }} was refused.`));
         return result.value;
       }
-      const message = describeCommandFailure(result);
+      const message = describeCommandFailure(result, m);
       note(environmentId, message);
       throw new Error(message);
     },

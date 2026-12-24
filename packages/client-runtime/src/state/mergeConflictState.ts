@@ -1,5 +1,5 @@
 import type { VcsOperationKind, VcsStatusLocalResult } from "@t3tools/contracts";
-import { mFallback, msg, type M } from "gt-i18n";
+import { mSource, msg, type M } from "gt-i18n";
 
 import { threadRuntimeIsActive, type EnvironmentThreadShell } from "./models.ts";
 
@@ -67,7 +67,7 @@ export function sumMergeConflictStates(
 
 export function mergeOperationNoun(
   operation: VcsOperationKind | null,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string {
   switch (operation) {
     case null:

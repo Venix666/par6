@@ -12,9 +12,11 @@ const step = workflow.match(
 assert.ok(step, "Could not find the relay state workflow step");
 const script = step[1].replace(/^          /gm, "");
 const config = {
-  clientTracingUrl: "https://example.invalid/traces",
-  clientTracingDataset: "fixture-dataset",
-  clientTracingToken: { __redacted__: "fixture-token" },
+  input: {
+    clientTracingUrl: "https://example.invalid/traces",
+    clientTracingDataset: "fixture-dataset",
+    clientTracingToken: "fixture-token",
+  },
 };
 const json = JSON.stringify(config, null, 2);
 
@@ -63,9 +65,7 @@ for (const prefix of [
 }
 test("builds without tracing when the stack has none configured", () => {
   const empty = {
-    clientTracingUrl: "",
-    clientTracingDataset: "",
-    clientTracingToken: { __redacted__: "" },
+    input: { clientTracingUrl: "", clientTracingDataset: "", clientTracingToken: "" },
   };
   const result = runStep(JSON.stringify(empty, null, 2));
   assert.equal(result.status, 0, result.stderr);

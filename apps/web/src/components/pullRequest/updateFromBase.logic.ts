@@ -1,7 +1,7 @@
 import type { MergeConflictStartLocalMergeResult } from "@t3tools/contracts";
-import { msg } from "gt-react";
+import { mSource, msg } from "gt-react";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 export interface UpdateFromBaseToast {
   readonly type: "success" | "info";
@@ -13,7 +13,7 @@ export interface UpdateFromBaseToast {
 export function updateFromBaseToast(
   result: MergeConflictStartLocalMergeResult,
   headBranch: string,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): UpdateFromBaseToast {
   switch (result.outcome) {
     case "conflicts":
@@ -42,7 +42,7 @@ export function updateFromBaseToast(
 /** The title for a refused update; the server words the description for the reader. */
 export function updateFromBaseFailureTitle(
   reason: string | undefined,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   switch (reason) {
     case "dirty-working-tree":

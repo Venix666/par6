@@ -10,7 +10,7 @@ import { AsyncResult, Atom } from "effect/reactivity";
 
 import { useComposerDraftStore } from "~/composerDraftStore";
 import { useEnvironmentQuery } from "~/state/query";
-import { useProject, useQuietThreadShell } from "~/state/entities";
+import { useProject, useThreadWorkspace } from "~/state/entities";
 import { vcsEnvironment } from "~/state/vcs";
 
 export interface ConflictRepository {
@@ -29,7 +29,11 @@ export function useThreadConflictRepositories(threadRef: ScopedThreadRef | null)
   readonly environmentId: EnvironmentId | null;
   readonly repositories: ReadonlyArray<ConflictRepository>;
 } {
-  const thread = useQuietThreadShell(threadRef);
+  const workspace = useThreadWorkspace(threadRef);
+  const thread =
+    threadRef !== null && workspace !== null
+      ? { ...workspace, environmentId: threadRef.environmentId, id: threadRef.threadId }
+      : null;
   // A thread opened on a prepared checkout is a draft until its first message, and can already
   // have a merge to resolve.
   const draft = useComposerDraftStore((store) =>

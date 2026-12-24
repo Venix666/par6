@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalTimers:off globalDate:off preferSchemaOverJson:off - Host-side benchmark process driver.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-timers -- Host-side benchmark process driver.
 /**
  * Arms A0 and A1: the Claude CLI in print mode with stream-json on both
  * pipes, one process per session. A1 adds the configuration Par3's adapter

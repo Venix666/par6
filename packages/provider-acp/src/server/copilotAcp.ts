@@ -7,9 +7,9 @@ import * as AcpErrors from "effect-acp/errors";
 import type { AcpSessionRuntimeOptions } from "./AcpSessionRuntime.ts";
 import type { AcpToolCallState } from "./runtimeModel.ts";
 import type {
-  AcpAdapterV2ExtensionContext,
-  AcpAdapterV2Flavor,
-  AcpAdapterV2SubagentUpdate,
+  AcpAdapterExtensionContext,
+  AcpAdapterFlavor,
+  AcpAdapterSubagentUpdate,
 } from "./adapter.ts";
 
 // The opt-in raw feed identifies each chunk by the preceding assistant.*_delta task call id.
@@ -113,7 +113,7 @@ export function makeCopilotSubagentRouting() {
     }
   };
 
-  const registerExtensions = (context: AcpAdapterV2ExtensionContext) =>
+  const registerExtensions = (context: AcpAdapterExtensionContext) =>
     context.runtime.handleExtNotification(COPILOT_SESSION_EVENT, CopilotSessionEvent, (event) => {
       const data = event.data ?? {};
       switch (event.type) {
@@ -291,7 +291,7 @@ const COPILOT_RUN_FAILED_NOTICE = /^Error: (Execution failed: [\s\S]+)$/;
 
 /** Keeps Copilot's retry and failure notices out of the reply, and fails the turn they end. */
 export function makeCopilotNoticeFilter(): Required<
-  Pick<AcpAdapterV2Flavor, "ignoreSessionUpdate" | "watchPromptOutcome">
+  Pick<AcpAdapterFlavor, "ignoreSessionUpdate" | "watchPromptOutcome">
 > {
   const failures = new Map<string, string>();
   return {
@@ -326,7 +326,7 @@ export function makeCopilotNoticeFilter(): Required<
 
 export function extractCopilotSubagentUpdate(
   tool: AcpToolCallState,
-): AcpAdapterV2SubagentUpdate | undefined {
+): AcpAdapterSubagentUpdate | undefined {
   const input = record(tool.data.rawInput);
   if (typeof input?.agent_type !== "string" || typeof input.prompt !== "string") return undefined;
   const output = record(tool.data.rawOutput)?.content;

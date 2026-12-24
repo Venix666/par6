@@ -7,10 +7,9 @@ import type {
   MergeConflictReadResult,
   ResolvedKeybindingsConfig,
 } from "@t3tools/contracts";
-import { T, Var, msg, useGT } from "gt-react";
-import { useEffect, useState } from "react";
+import { T, Var, msg, useGT, useMessages } from "gt-react";
+import { useEffect, useEffectEvent, useState } from "react";
 
-import { m } from "../../i18n/messages";
 import { mergeConflictEnvironment } from "~/state/mergeConflicts";
 import { useEnvironmentQuery } from "~/state/query";
 import { useAtomCommand } from "~/state/use-atom-command";
@@ -42,6 +41,7 @@ export function MergeFileSession(props: {
   readonly onOpen: (path: string | null) => void;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const { environmentId, cwd, path } = props;
   const readCommand = useAtomCommand(mergeConflictEnvironment.read, { reportFailure: false });
   const resolveCommand = useAtomCommand(mergeConflictEnvironment.resolve, {
@@ -53,18 +53,28 @@ export function MergeFileSession(props: {
   const [load, setLoad] = useState<LoadState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
 
+  const formatReadError = useEffectEvent((error: unknown) =>
+    error instanceof Error ? error.message : m(msg("Could not read this file.")),
+  );
+  const runRead = useEffectEvent(
+    (targetEnvironmentId: EnvironmentId, targetCwd: string, targetPath: string) =>
+      readCommand({
+        environmentId: targetEnvironmentId,
+        input: { cwd: targetCwd, path: targetPath },
+      }),
+  );
+
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the conflicted file from the server for this session, cancelling a stale read
   useEffect(() => {
+    if (attempt < 0) return;
     let cancelled = false;
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Reads again for another file or an explicit reload; the command's identity is not a trigger.
-    void readCommand({ environmentId, input: { cwd, path } }).then((result) => {
+    void runRead(environmentId, cwd, path).then((result) => {
       if (cancelled || isAtomCommandInterrupted(result)) return;
       if (result._tag === "Success") setLoad({ status: "ready", file: result.value });
       else {
-        const error = squashAtomCommandFailure(result);
         setLoad({
           status: "error",
-          message: error instanceof Error ? error.message : m(msg("Could not read this file.")),
+          message: formatReadError(squashAtomCommandFailure(result)),
         });
       }
     });

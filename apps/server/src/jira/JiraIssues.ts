@@ -75,6 +75,7 @@ export const make = Effect.gen(function* () {
 
   const readIssue = Effect.fn("JiraIssues.readIssue")(function* (key: string) {
     const settings = yield* settingsService.getSettings.pipe(
+      Effect.tapError((cause) => Effect.logWarning("Could not read the Jira settings", { cause })),
       Effect.mapError(() => new JiraError({ detail: "Could not read the Jira settings." })),
     );
     const jira = settings.jira;
@@ -95,6 +96,7 @@ export const make = Effect.gen(function* () {
     );
     const response = yield* client.execute(request).pipe(
       Effect.timeout("15 seconds"),
+      Effect.tapError((cause) => Effect.logWarning("Could not reach the Jira site", { cause })),
       Effect.mapError(() => new JiraError({ detail: "Could not reach the Jira site." })),
     );
     if (response.status < 200 || response.status >= 300) {
@@ -102,6 +104,9 @@ export const make = Effect.gen(function* () {
     }
     const body = yield* response.json.pipe(
       Effect.flatMap(decodeJiraIssueResponse),
+      Effect.tapError((cause) =>
+        Effect.logWarning("Could not read a Jira issue response", { cause }),
+      ),
       Effect.mapError(() => new JiraError({ detail: "Jira sent an issue this app cannot read." })),
     );
     return {

@@ -9,9 +9,8 @@ import {
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigate } from "@tanstack/react-router";
-import { msg } from "gt-react";
+import { msg, useMessages } from "gt-react";
 
-import { m } from "../i18n/messages";
 import {
   deriveProviderInstanceEntries,
   resolveDefaultProviderModelSelection,
@@ -32,6 +31,7 @@ export type StartSpecThreadOutcome =
 
 /** Creates a normal thread in the project, binds it to the spec before any turn runs, then opens it. */
 export function useStartSpecThread(environmentId: EnvironmentId, projectId: ProjectId) {
+  const m = useMessages();
   const navigate = useNavigate();
   const project = useProject(scopeProjectRef(environmentId, projectId));
   const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));

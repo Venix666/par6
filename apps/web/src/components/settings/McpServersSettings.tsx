@@ -12,7 +12,7 @@ import { msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
 import { MoreVertical, PlusIcon, XIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
-import { m as resolveNow, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 import { randomUUID } from "../../lib/utils";
 import { serverEnvironment } from "../../state/server";
 import { useSyncViews } from "../../state/sync";
@@ -85,6 +85,7 @@ export function McpServersSettings() {
 
 function McpServersForm() {
   const gt = useGT();
+  const resolveNow = useMessages();
   const { environment } = useSettingsScope();
   const environmentId = environment?.environmentId ?? null;
   const servers = useScopedSettings((settings) => settings.mcpServers);

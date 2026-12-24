@@ -59,6 +59,8 @@ export interface ProviderClientDefinition {
    * model's vendor glyph and keep the driver glyph as a corner badge.
    */
   readonly modelVendorIcons?: boolean;
+  /** `true` when a command sharing a skill's name runs natively, so composers offer it over the skill. */
+  readonly nativeCommandsShadowSkills?: boolean;
 }
 
 /** The vendor glyph to draw for `model`, or `undefined` to draw the driver's own glyph. */

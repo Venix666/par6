@@ -1,9 +1,9 @@
 import type { ModelSelection, ProviderInstanceId } from "@t3tools/contracts";
 import { CircleAlertIcon, UsersIcon } from "lucide-react";
-import { msg, T, useGT, useMessages, Var } from "gt-react";
+import { mSource, msg, T, useGT, useMessages, Var } from "gt-react";
 import { memo } from "react";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 import type { ProviderInstanceEntry } from "../../providerInstances";
 import {
   SIDEKICK_PER_REQUEST_HINT,
@@ -44,7 +44,7 @@ export interface SidekickMenuInput {
 
 function sidekickTriggerTooltip(
   pairing: SidekickPairing | null,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   if (pairing === null) {
     return resolve(msg("Sidekick off. Delegated tasks use the lead's model."));
@@ -61,7 +61,7 @@ function sidekickTriggerTooltip(
 
 function sidekickStatusLabel(
   pairing: SidekickPairing | null,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   if (pairing === null) return resolve(msg({ context: "sidekick status" })`Off`);
   return pairing.problem === null

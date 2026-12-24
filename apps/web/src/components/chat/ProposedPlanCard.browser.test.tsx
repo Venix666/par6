@@ -5,6 +5,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 import { render } from "../../../test/render";
 // Par3 hosts plan export actions in PlanExportActions (inside PlanPanel) rather than ProposedPlanCard.
 import { PlanExportActions } from "../plan/PlanExportActions";
+import { ProposedPlanCard } from "./ProposedPlanCard";
 
 const writeFile = vi.hoisted(() =>
   vi.fn<(request: unknown) => Promise<{ _tag: "Success"; value: { relativePath: string } }>>(),
@@ -53,4 +54,17 @@ it("saves the plan once when Enter is pressed in the workspace path field", asyn
   await expect
     .element(page.getByRole("dialog", { name: "Save plan to workspace" }))
     .not.toBeInTheDocument();
+});
+
+it("lays out a right-to-left plan title from the right so truncation keeps its opening words", async () => {
+  await using screen = await render(
+    <ProposedPlanCard
+      planMarkdown={"# خطة ترحيل قاعدة البيانات إلى الإصدار الجديد\n\n- الخطوة الأولى"}
+      planId="plan-rtl"
+      environmentId={EnvironmentId.make("environment-local")}
+      cwd="/workspace"
+    />,
+  );
+
+  await expect.element(screen.getByRole("heading", { level: 3 })).toHaveAttribute("dir", "rtl");
 });

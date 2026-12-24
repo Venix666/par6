@@ -3,9 +3,9 @@ import {
   type VaultExpiryDuration,
   type VaultExpiryUnit,
 } from "@t3tools/contracts";
-import { msg, plural, part } from "gt-react";
+import { getLocale, mSource, msg, plural, part } from "gt-react";
 
-import { getActiveLocale, m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 import { formatExpiresInLabel, parseTimestampDate } from "../../timestampFormat";
 
 const VAULT_SECRET_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -17,7 +17,7 @@ export type VaultExpiryMode = "keep" | "none" | "after";
 export function vaultSecretNameError(
   raw: string,
   existingNames: ReadonlyArray<string>,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string | null {
   const name = raw.trim();
   if (name === "") return resolve(msg("Enter a name."));
@@ -30,7 +30,10 @@ export function vaultSecretNameError(
 }
 
 /** Validates the numeric count when a secret is set to expire after a duration. */
-export function vaultExpiryValueError(raw: string, resolve: MessageResolver = m): string | null {
+export function vaultExpiryValueError(
+  raw: string,
+  resolve: MessageResolver = mSource,
+): string | null {
   const trimmed = raw.trim();
   if (!POSITIVE_INT_PATTERN.test(trimmed)) {
     return resolve(msg("Enter a whole number greater than 0."));
@@ -61,7 +64,7 @@ const DAY_MS = 86_400_000;
 export function formatVaultExpirySummary(
   isoDate: string,
   nowMs: number = Date.now(),
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   const date = parseTimestampDate(isoDate);
   if (!date) return "";
@@ -74,8 +77,6 @@ export function formatVaultExpirySummary(
       msg`Expires in ${plural({ count: days }, { one: part`${{ count: days }} day`, other: part`${{ count: days }} days` })}`,
     );
   }
-  const formatted = new Intl.DateTimeFormat(getActiveLocale(), { dateStyle: "medium" }).format(
-    date,
-  );
+  const formatted = new Intl.DateTimeFormat(getLocale(), { dateStyle: "medium" }).format(date);
   return resolve(msg`Expires ${{ date: formatted }}`);
 }

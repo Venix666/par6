@@ -2,7 +2,7 @@
 
 The `par3` command runs and manages Par3 servers, background services, remote access, threads, workflows, and diagnostics. Run `par3 --help` or `par3 <command> --help` for full flags.
 
-See [Install Par3](./install.md#command-line) for installation (`curl -fsSL https://par3.paritylabs.co.za/install.sh | sh`, `irm https://par3.paritylabs.co.za/install.ps1 | iex`, or `npx par3-cli@latest`).
+See [Install Par3](./install.md#command-line) for installation (`curl -fsSL https://par3.paritylabs.co.za/install.sh | sh`, `irm https://par3.paritylabs.co.za/install.ps1 | iex`, or `npx @paritylabs/par3@latest`).
 
 ## Running and connecting
 
@@ -18,19 +18,20 @@ See [Install Par3](./install.md#command-line) for installation (`curl -fsSL http
 
 ## Background service and updates
 
-| Command                           | Description                                                                                                                                         |
-| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `par3 service`                    | Manage the background service (`install`, `status`, `restart`, `uninstall`, `protect [--undo]`). See [Background service](./background-service.md). |
-| `par3 update [version]`           | Update `par3` and the service (`--channel nightly`, `--allow-downgrade`, `--yes`).                                                                  |
-| `par3 install` / `par3 uninstall` | Install or remove the `par3` launcher and background service (keeps `~/.t3/userdata`).                                                              |
+| Command                 | Description                                                                                                                                         |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `par3 service`          | Manage the background service (`install`, `status`, `restart`, `uninstall`, `protect [--undo]`). See [Background service](./background-service.md). |
+| `par3 update [version]` | Update `par3` and the service (`--channel nightly`, `--allow-downgrade`, `--yes`).                                                                  |
+| `par3 install`          | Install this version as the `par3` command. To install the background service, run `par3 service install`.                                          |
+| `par3 uninstall`        | Remove the launcher, background service, and downloaded versions (keeps `~/.t3/userdata` and `service.env`).                                        |
 
 ## Threads, projects, and workflows
 
-| Command         | Description                                                                                                                                                                                                     |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `par3 thread`   | Script threads on the host (`start`, `send`, `show`, `list`; supports `--wait`, `--json`, `--worktree`, `--provider`, `--model`, `--option`). See [Host scripts](./outside-agents.md#host-scripts-par3-thread). |
-| `par3 project`  | Manage projects on the host (e.g. `par3 project add <path> --track <folder>`).                                                                                                                                  |
-| `par3 workflow` | Start and steer durable workflows (`start`, `list`, `show`, `resume`, `cancel`, `questions`, `signal`, `withdraw`, `hooks`, `store`). See [Workflows](./workflows.md).                                          |
+| Command         | Description                                                                                                                                                                                                                  |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `par3 thread`   | Script threads on the host (`start`, `send`, `show`, `configure`, `list`; supports `--wait`, `--json`, `--worktree`, `--provider`, `--model`, `--option`). See [Host scripts](./outside-agents.md#host-scripts-par3-thread). |
+| `par3 project`  | Manage projects on the host (e.g. `par3 project add <path> --track <folder>`).                                                                                                                                               |
+| `par3 workflow` | Start and steer durable workflows (`start`, `list`, `show`, `resume`, `cancel`, `questions`, `signal`, `withdraw`, `hooks`, `store`). See [Workflows](./workflows.md).                                                       |
 
 ## Environments, auth, themes, and policy
 
@@ -47,6 +48,7 @@ See [Install Par3](./install.md#command-line) for installation (`curl -fsSL http
 | -------------------- | ---------------------------------------------------------------------------------------------------------- |
 | `par3 doctor`        | Inspect database size and reclaim disk space (`--dry-run`, `--fix`); names a settings file it cannot read. |
 | `par3 browser setup` | One-time Linux host setup (AppArmor sandbox profile, libraries, fonts) for the headless preview browser.   |
+| `par3 browser open`  | Open a URL in the thread's built-in browser or the default browser; Linux terminals use it as `BROWSER`.   |
 | `par3 trace summary` | Summarize local server trace latency and errors (`--since 30m`, `--limit 50`).                             |
 | `par3 triage`        | Launch Claude Code, Codex, or Antigravity in your terminal with the Par3 triage playbook.                  |
 | `par3 feedback`      | Send or inspect agent feedback reports (`list [--json]`, `--kind`, `--subject`, `--expected`, `--actual`). |

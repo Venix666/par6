@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalTimers:off globalFetch:off preferSchemaOverJson:off - Host-side helper for scripts that drive a real server process.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-timers, effecttsgo/global-fetch -- Host-side helper for scripts that drive a real server process.
 /**
  * Starts a real `apps/server` process against a disposable T3 home and talks to
  * it the way a client does: bootstrap token exchange, project creation over

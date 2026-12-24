@@ -9,6 +9,7 @@ export const ptBR: Messages = {
       "Par3: o painel de controle para agentes de programação, com Claude Code, Codex, OpenCode, Grok Build e Antigravity.",
     homeLabel: "Página inicial do Par3",
     docs: "Docs",
+    webApp: "App web",
     download: "Baixar",
     githubLabel: "Par3 no GitHub",
     language: "Idioma",
@@ -121,7 +122,8 @@ export const ptBR: Messages = {
     nightly: "Nightly",
     intelNote: "Tem um Mac com Intel? {link}.",
     intelLink: "Baixe a versão x64",
-    armNote: "Usa ARM? Baixe o {deb} ou o {appimage} para arm64.",
+    linuxNote:
+      "Para atualizar pelo aplicativo, instale o pacote .deb ou execute o AppImage diretamente. Cópias extraídas não podem se atualizar sozinhas.",
     terminal: "Terminal",
     tryOnce: "Ou experimente uma vez sem instalar:",
     allBuilds: "Todas as versões estão na {link}",

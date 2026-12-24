@@ -1991,4 +1991,38 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
         )}`,
     },
   ],
+  [
+    "Write\nWriting\nWrote\nPar3 feedback",
+    {
+      detail: ({ status }: { status: string }) =>
+        msg`${select(
+          { status },
+          {
+            inProgress: "Writing Par3 feedback",
+            completed: "Wrote Par3 feedback",
+            failed: "Failed to write Par3 feedback",
+            declined: "Declined to write Par3 feedback",
+            stopped: "Stopped writing Par3 feedback",
+            other: "Writing Par3 feedback",
+          },
+        )}`,
+    },
+  ],
+  [
+    "Search\nSearching\nSearched\nPar3 tools",
+    {
+      detail: ({ status }: { status: string }) =>
+        msg`${select(
+          { status },
+          {
+            inProgress: "Searching Par3 tools",
+            completed: "Searched Par3 tools",
+            failed: "Failed to search Par3 tools",
+            declined: "Declined to search Par3 tools",
+            stopped: "Stopped searching Par3 tools",
+            other: "Searching Par3 tools",
+          },
+        )}`,
+    },
+  ],
 ]);

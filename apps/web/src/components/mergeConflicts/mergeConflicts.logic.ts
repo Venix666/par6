@@ -5,9 +5,7 @@ import type {
   VcsConflictKind,
   VcsOperationKind,
 } from "@t3tools/contracts";
-import { msg } from "gt-react";
-
-import { m } from "../../i18n/messages";
+import { mSource, msg, type M } from "gt-react";
 
 export type ConflictSide = "ours" | "theirs";
 
@@ -21,7 +19,7 @@ const KIND_LABELS: Record<VcsConflictKind, string> = {
   "deleted-by-them": msg("Deleted by them"),
 };
 
-export function conflictKindLabel(kind: VcsConflictKind): string {
+export function conflictKindLabel(kind: VcsConflictKind, m: M = mSource): string {
   return m(KIND_LABELS[kind]);
 }
 
@@ -44,6 +42,7 @@ export interface ConflictRowActions {
 
 export function conflictRowActions(
   entry: Pick<MergeConflictListEntry, "kind" | "fileLevelReason" | "rerereResolved">,
+  m: M = mSource,
 ): ConflictRowActions {
   const sideLabel = (side: ConflictSide) => {
     const deletes = sideOutcome(entry.kind, side) === "delete";
@@ -61,6 +60,7 @@ export function conflictRowActions(
 
 export function fileLevelReasonLabel(
   reason: NonNullable<MergeConflictListEntry["fileLevelReason"]>,
+  m: M = mSource,
 ) {
   switch (reason) {
     case "binary":
@@ -81,7 +81,7 @@ const OPERATION_TITLES: Record<VcsOperationKind, string> = {
   revert: msg("Revert"),
 };
 
-export function operationTitle(operation: VcsOperationKind | null): string {
+export function operationTitle(operation: VcsOperationKind | null, m: M = mSource): string {
   return operation === null ? m(msg("Conflicts")) : m(OPERATION_TITLES[operation]);
 }
 
@@ -89,7 +89,10 @@ export function operationTitle(operation: VcsOperationKind | null): string {
  * Where the sides come from. During a rebase git swaps them, so the banner says which branch
  * each label is, instead of leaving "ours" to be read as the user's own work.
  */
-export function sideDescriptions(operation: VcsOperationKind | null): {
+export function sideDescriptions(
+  operation: VcsOperationKind | null,
+  m: M = mSource,
+): {
   readonly ours: string;
   readonly theirs: string;
 } {
@@ -111,17 +114,20 @@ export function sideDescriptions(operation: VcsOperationKind | null): {
   return { ours: m(msg("Current")), theirs: m(msg("Incoming")) };
 }
 
-export function rebaseStepLabel(step: MergeConflictOperation["step"]): string | null {
+export function rebaseStepLabel(
+  step: MergeConflictOperation["step"],
+  m: M = mSource,
+): string | null {
   return step === undefined
     ? null
     : m(msg`Step ${{ current: step.current }} of ${{ total: step.total }}`);
 }
 
-export function continueLabel(operation: VcsOperationKind | null): string {
+export function continueLabel(operation: VcsOperationKind | null, m: M = mSource): string {
   return operation === null ? m(msg("Continue")) : m(msg`Continue ${{ operation }}`);
 }
 
-export function abortConfirmation(operation: VcsOperationKind | null) {
+export function abortConfirmation(operation: VcsOperationKind | null, m: M = mSource) {
   const noun = operation ?? "operation";
   return {
     title: m(msg`Abort the ${{ noun }}?`),
@@ -135,6 +141,7 @@ export function abortConfirmation(operation: VcsOperationKind | null) {
 export function continueOutcomeToast(
   operation: VcsOperationKind | null,
   outcome: MergeConflictOperationRunResult["outcome"],
+  m: M = mSource,
 ): { readonly type: "success" | "info"; readonly title: string; readonly description?: string } {
   const noun = operation ?? "operation";
   switch (outcome) {
@@ -158,10 +165,13 @@ export function continueOutcomeToast(
 }
 
 /** Why mutations are off, or null when they are available. */
-export function mutationBlockedReason(input: {
-  readonly canWriteSourceControl: boolean;
-  readonly turnRunningInRepository: boolean;
-}): string | null {
+export function mutationBlockedReason(
+  input: {
+    readonly canWriteSourceControl: boolean;
+    readonly turnRunningInRepository: boolean;
+  },
+  m: M = mSource,
+): string | null {
   if (!input.canWriteSourceControl) return m(msg("This connection cannot change source control."));
   if (input.turnRunningInRepository) {
     return m(

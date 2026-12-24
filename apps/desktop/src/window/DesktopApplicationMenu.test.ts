@@ -46,7 +46,7 @@ const layerElectronApp = Layer.succeed(ElectronApp.ElectronApp, {
   systemLocale: Effect.succeed("en-US"),
   preferredSystemLanguages: Effect.succeed(["en-US"]),
   whenReady: Effect.void,
-  requestSingleInstanceLock: Effect.succeed(true),
+  requestSingleInstanceLock: () => Effect.succeed(true),
   quit: Effect.void,
   exit: () => Effect.void,
   relaunch: () => Effect.void,
@@ -115,6 +115,7 @@ const layerDesktopWindow = (selectedAction: Deferred.Deferred<string>) =>
     dispatchSnapShotEvent: () => Effect.void,
     allowThreadPopout: () => Effect.void,
     revealThreadPopout: () => Effect.void,
+    threadPopout: () => Effect.succeedNone,
     zoomMain: (direction) =>
       Deferred.succeed(selectedAction, `zoom-${direction}`).pipe(Effect.asVoid),
     runMainContentsCommand: (command) =>
@@ -276,8 +277,9 @@ describe("DesktopApplicationMenu", () => {
       }
       assert.deepEqual(
         windowMenu.submenu.map((item) => item.role),
-        ["minimize", "zoom"],
+        [undefined],
       );
+      assert.isFunction(windowMenu.submenu[0]?.click);
       assert.isFalse(windowMenu.submenu.some((item) => item.role === "close" || item.accelerator));
     }),
   );
@@ -435,6 +437,37 @@ describe("DesktopApplicationMenu", () => {
       }
     }),
   );
+  it.effect("never binds Ctrl+M to minimizing the window off macOS", () =>
+    Effect.gen(function* () {
+      for (const platform of ["linux", "win32"] as const) {
+        const applicationMenuTemplate =
+          yield* Deferred.make<readonly Electron.MenuItemConstructorOptions[]>();
+        yield* configureMenu(yield* Deferred.make<string>(), applicationMenuTemplate, {
+          platform,
+        });
+
+        const items: Electron.MenuItemConstructorOptions[] = [];
+        const collect = (template: readonly Electron.MenuItemConstructorOptions[]) => {
+          for (const item of template) {
+            items.push(item);
+            if (Array.isArray(item.submenu)) collect(item.submenu);
+          }
+        };
+        collect(yield* Deferred.await(applicationMenuTemplate));
+
+        // Electron's minimize role registers CmdOrCtrl+M unless told not to.
+        assert.isUndefined(
+          items.find((item) => item.role === "minimize" && item.registerAccelerator !== false),
+          platform,
+        );
+        assert.isUndefined(
+          items.find((item) => item.accelerator?.toLowerCase().endsWith("+m")),
+          platform,
+        );
+      }
+    }),
+  );
+
   it.effect("tells the user which update the menu check found", () =>
     Effect.gen(function* () {
       const dialog = yield* checkForUpdatesFromMacMenu({

@@ -9,6 +9,7 @@ export const ru: Messages = {
       "Par3: панель управления агентами для программирования с Claude Code, Codex, OpenCode, Grok Build и Antigravity.",
     homeLabel: "Главная страница Par3",
     docs: "Документация",
+    webApp: "Веб-версия",
     download: "Скачать",
     githubLabel: "Par3 на GitHub",
     language: "Язык",
@@ -118,7 +119,8 @@ export const ru: Messages = {
     nightly: "Nightly",
     intelNote: "Mac на Intel? {link}.",
     intelLink: "Скачайте сборку x64",
-    armNote: "На ARM? Скачайте {deb} или {appimage} для arm64.",
+    linuxNote:
+      "Для обновления из приложения установите пакет .deb или запускайте файл AppImage напрямую. Распакованные копии не могут обновляться самостоятельно.",
     terminal: "Терминал",
     tryOnce: "Или попробуйте без установки:",
     allBuilds: "Все сборки на {link}",

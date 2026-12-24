@@ -7,9 +7,9 @@ import {
   type ProviderInstanceId,
   type ServerProvider,
 } from "@t3tools/contracts";
-import { msg } from "gt-react-native";
+import { mSource, msg } from "gt-react-native";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 export type SidekickPickerModel = {
   readonly key: string;
@@ -63,7 +63,7 @@ export function resolveSidekickRow(
     readonly supported: boolean;
     readonly sidekick: ModelSelection | null;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): SidekickRowPresentation | null {
   if (!input.supported) return null;
   const lead = leadProblem(input, resolve);
@@ -86,7 +86,7 @@ export function resolveSidekickRow(
 
 export function sidekickBillingHint(
   provider: ServerProvider,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string | null {
   const billing = provider.billingModel ?? sidekickDriverTraits(provider.driver).billingModel;
   return billing === "per_request"
@@ -97,7 +97,7 @@ export function sidekickBillingHint(
 /** Models the lead may hand work to, grouped by provider instance. */
 export function sidekickPickerGroups(
   input: SidekickInput,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ReadonlyArray<SidekickPickerGroup> {
   return input.providers.flatMap((provider) => {
     if (!input.isInstanceEnabled(provider.instanceId)) return [];

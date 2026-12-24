@@ -18,7 +18,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as ProviderLatestVersions from "@t3tools/provider-core/server/ProviderLatestVersions";
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
-import { makeCopilotAdapterV2ForInstance, type CopilotAdapterV2DriverEnv } from "./adapter.ts";
+import { makeCopilotAdapterForInstance, type CopilotAdapterDriverEnv } from "./adapter.ts";
 import { ProviderDriverError } from "@t3tools/provider-core/server/errors";
 import {
   applyAdvertisedCopilotModels,
@@ -63,7 +63,7 @@ const UPDATE = makePackageManagedProviderMaintenanceResolver({
 });
 
 export type CopilotDriverEnv =
-  | CopilotAdapterV2DriverEnv
+  | CopilotAdapterDriverEnv
   | ChildProcessSpawner.ChildProcessSpawner
   | SecureRandom.SecureRandom
   | FileSystem.FileSystem
@@ -133,7 +133,7 @@ export const CopilotDriver: ProviderDriver<CopilotSettings, CopilotDriverEnv, Pa
       Effect.provideService(SecureRandom.SecureRandom, secureRandom),
     );
 
-    const orchestrationAdapter = yield* makeCopilotAdapterV2ForInstance(
+    const orchestrationAdapter = yield* makeCopilotAdapterForInstance(
       {
         instanceId,
         displayName,

@@ -7,8 +7,8 @@ import {
   type ProviderInstanceId,
   type ServerProvider,
 } from "@t3tools/contracts";
-import { msg } from "gt-react";
-import { m as defaultResolve, type MessageResolver } from "./i18n/messages";
+import { mSource as defaultResolve, msg } from "gt-react";
+import type { MessageResolver } from "./i18n/messages";
 
 import { isProviderInstancePickerReady, type ProviderInstanceEntry } from "./providerInstances";
 

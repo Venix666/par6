@@ -13,6 +13,7 @@ import { buildCollapsedProposedPlanPreviewMarkdown } from "../../proposedPlan";
 import { useRightPanelStore } from "../../rightPanelStore";
 import ChatMarkdown from "../ChatMarkdown";
 import { Button } from "../ui/button";
+import { textDirection } from "~/textDirection";
 import { Badge } from "../ui/badge";
 import { cn } from "~/lib/utils";
 
@@ -58,13 +59,18 @@ export const ProposedPlanCard = memo(function ProposedPlanCard({
   const revealRef = findRevealRef(() => setExpanded(true));
   const isCollapsed = !expanded;
   const showPreview = isCollapsed && !findActive;
+  const title = proposedPlanTitle(planMarkdown) ?? gt`Proposed plan`;
   const displayedPlanMarkdown = stripDisplayedPlanMarkdown(planMarkdown);
   return (
     <div className="rounded-xl border border-border/80 bg-card/70 p-4">
       <div className="flex items-center gap-2">
         <Badge variant="secondary">{gt({ context: "badge, noun" })`Plan`}</Badge>
-        <h3 data-thread-find-text="true" className="truncate text-sm font-medium">
-          {proposedPlanTitle(planMarkdown) ?? gt`Proposed plan`}
+        <h3
+          data-thread-find-text="true"
+          className="truncate text-sm font-medium"
+          dir={textDirection(title)}
+        >
+          {title}
         </h3>
       </div>
       <div

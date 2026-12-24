@@ -4,4 +4,4 @@
  * @module provider-copilot/server
  */
 export { CopilotDriver, type CopilotDriverEnv } from "./server/driver.ts";
-export { type CopilotAdapterV2DriverEnv } from "./server/adapter.ts";
+export { type CopilotAdapterDriverEnv } from "./server/adapter.ts";

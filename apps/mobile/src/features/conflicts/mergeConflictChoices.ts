@@ -6,9 +6,9 @@ import type {
   VcsConflictKind,
   VcsOperationKind,
 } from "@t3tools/contracts";
-import { msg } from "gt-react-native";
+import { mSource, msg } from "gt-react-native";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 export interface ConflictChoice {
   readonly label: string;
@@ -25,7 +25,7 @@ const KIND_LABELS: Record<VcsConflictKind, string> = {
   "deleted-by-them": msg("Deleted by them"),
 };
 
-export const conflictKindLabel = (kind: VcsConflictKind, resolve: MessageResolver = m) =>
+export const conflictKindLabel = (kind: VcsConflictKind, resolve: MessageResolver = mSource) =>
   resolve(KIND_LABELS[kind]);
 
 const OURS_MISSING: ReadonlySet<VcsConflictKind> = new Set([
@@ -46,7 +46,7 @@ const THEIRS_MISSING: ReadonlySet<VcsConflictKind> = new Set([
  */
 export function conflictChoices(
   entry: Pick<MergeConflictListEntry, "kind" | "rerereResolved" | "fileLevelReason">,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ReadonlyArray<ConflictChoice> {
   const ours: ConflictChoice = {
     label: OURS_MISSING.has(entry.kind)
@@ -76,7 +76,7 @@ export function conflictChoices(
 const operationNoun = (operation: VcsOperationKind | null, resolve: MessageResolver) =>
   operation === null ? resolve(msg("operation")) : mergeOperationNoun(operation, resolve);
 
-export function abortCopy(operation: VcsOperationKind | null, resolve: MessageResolver = m) {
+export function abortCopy(operation: VcsOperationKind | null, resolve: MessageResolver = mSource) {
   const noun = operationNoun(operation, resolve);
   return {
     title: resolve(msg`Abort the ${{ noun }}?`),
@@ -90,7 +90,7 @@ export function abortCopy(operation: VcsOperationKind | null, resolve: MessageRe
 export function operationOutcomeMessage(
   operation: VcsOperationKind | null,
   outcome: MergeConflictOperationRunResult["outcome"],
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   const noun = operationNoun(operation, resolve);
   switch (outcome) {

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @effect-diagnostics nodeBuiltinImport:off globalConsole:off globalDate:off globalFetch:off - Standalone eval tooling; the driver runs in task containers without the monorepo's Effect runtime.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-date, effecttsgo/global-fetch -- Standalone eval tooling; the driver runs in task containers without the monorepo's Effect runtime.
 /**
  * Runs one Terminal-Bench task through a headless Par3 server in the task container and exports
  * per-turn usage for the lead and every delegated child: fresh T3CODE_HOME, `par3 serve`, create the

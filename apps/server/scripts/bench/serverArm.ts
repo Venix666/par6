@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalTimers:off globalDate:off globalDateInEffect:off preferSchemaOverJson:off - Host-side benchmark process driver.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-timers, effecttsgo/global-date-in-effect -- Host-side benchmark process driver.
 /**
  * Arm B: a real Par3 server, one per session, driven over the same WebSocket
  * RPC a client uses. Timestamps come from the `subscribeThread` stream items
@@ -268,7 +268,7 @@ export async function runServerArm(
       const handle = Effect.fn(function* (item: OrchestrationV2ThreadStreamItem) {
         const at = performance.now();
         const atEpochMs = Date.now();
-        // @effect-diagnostics-next-line globalJsonInEffect:off -- bench log of already-decoded stream items.
+        // oxlint-disable-next-line effecttsgo/global-json-in-effect -- bench log of already-decoded stream items.
         NodeFS.appendFileSync(eventsPath, `${JSON.stringify({ at, item })}\n`);
         const turn = turns[active];
         if (turn === undefined) return;

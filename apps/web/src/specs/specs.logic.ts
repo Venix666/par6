@@ -1,7 +1,5 @@
 import { specRoleSupported, type SpecRole, type SpecStatus } from "@t3tools/contracts";
-import { msg, plural, part } from "gt-react";
-
-import { m } from "../i18n/messages";
+import { mSource, msg, plural, part, type M } from "gt-react";
 
 export type SpecActionId =
   | "edit"
@@ -20,7 +18,7 @@ export interface SpecAction {
   readonly disabledReason: string | null;
 }
 
-const noPermissionReason = () => m(msg("This connection cannot change specs."));
+const noPermissionReason = (m: M) => m(msg("This connection cannot change specs."));
 
 function action(
   id: SpecActionId,
@@ -31,15 +29,18 @@ function action(
   return { id, label, tone, disabledReason };
 }
 
-export function resolveSpecActions(input: {
-  readonly status: SpecStatus;
-  readonly canMutate: boolean;
-  readonly findingCount: number;
-  readonly approvalValid: boolean;
-  readonly hasError: boolean;
-}): ReadonlyArray<SpecAction> {
+export function resolveSpecActions(
+  input: {
+    readonly status: SpecStatus;
+    readonly canMutate: boolean;
+    readonly findingCount: number;
+    readonly approvalValid: boolean;
+    readonly hasError: boolean;
+  },
+  m: M = mSource,
+): ReadonlyArray<SpecAction> {
   const { status, canMutate, findingCount, approvalValid, hasError } = input;
-  const gate = (reason: string | null) => (canMutate ? reason : noPermissionReason());
+  const gate = (reason: string | null) => (canMutate ? reason : noPermissionReason(m));
   const actions: SpecAction[] = [];
   switch (status) {
     case "draft":
@@ -98,7 +99,7 @@ export function resolveSpecActions(input: {
   return actions;
 }
 
-export function nextSpecStepHint(status: SpecStatus): string {
+export function nextSpecStepHint(status: SpecStatus, m: M = mSource): string {
   switch (status) {
     case "draft":
       return m(msg("Finish the requirements, then request review."));
@@ -128,7 +129,11 @@ const DRIVER_LABELS: Record<string, string> = {
   antigravity: "Antigravity",
 };
 
-export function specRoleRefusal(driver: string | null, role: SpecRole): string | null {
+export function specRoleRefusal(
+  driver: string | null,
+  role: SpecRole,
+  m: M = mSource,
+): string | null {
   if (driver === null) return m(msg("Choose a provider before binding this thread to a spec."));
   if (specRoleSupported(driver, role)) return null;
   const label = DRIVER_LABELS[driver] ?? driver;
@@ -137,11 +142,14 @@ export function specRoleRefusal(driver: string | null, role: SpecRole): string |
   );
 }
 
-export function specModeCreateDisabledReason(input: {
-  readonly specModeEnabled: boolean;
-  readonly canMutate: boolean;
-}): string | null {
-  if (!input.canMutate) return noPermissionReason();
+export function specModeCreateDisabledReason(
+  input: {
+    readonly specModeEnabled: boolean;
+    readonly canMutate: boolean;
+  },
+  m: M = mSource,
+): string | null {
+  if (!input.canMutate) return noPermissionReason(m);
   if (!input.specModeEnabled) {
     return m(msg("Turn on Spec mode in the project settings to create specs."));
   }

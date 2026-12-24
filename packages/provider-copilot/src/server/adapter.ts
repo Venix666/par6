@@ -39,10 +39,10 @@ import * as ProviderContinuationRequests from "@t3tools/provider-core/server/Pro
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { type ProviderAdapterDriverCreateInput } from "@t3tools/provider-core/server/adapterDriver";
 import {
-  AcpProviderCapabilitiesV2,
-  makeAcpAdapterV2,
-  type AcpAdapterV2Flavor,
-  type AcpAdapterV2RuntimeInput,
+  AcpProviderCapabilities,
+  makeAcpAdapter,
+  type AcpAdapterFlavor,
+  type AcpAdapterRuntimeInput,
 } from "@t3tools/provider-acp/server/adapter";
 import { resolveSelfInvocation, type SelfInvocation } from "@t3tools/shared/nodeRuntime";
 import { copilotLaunchEnvironment } from "./enterpriseHost.ts";
@@ -52,36 +52,36 @@ const COPILOT_PROVIDER = ProviderDriverKind.make("copilot");
 
 // In-session model switching is negotiated per session from the agent's advertised
 // config options, so it is not claimed here.
-const CopilotProviderCapabilitiesV2 = {
-  ...AcpProviderCapabilitiesV2,
+const CopilotProviderCapabilities = {
+  ...AcpProviderCapabilities,
   sessions: {
-    ...AcpProviderCapabilitiesV2.sessions,
+    ...AcpProviderCapabilities.sessions,
     supportsRuntimeModeSwitchInSession: false,
   },
   threads: {
-    ...AcpProviderCapabilitiesV2.threads,
+    ...AcpProviderCapabilities.threads,
     canReadThreadSnapshot: true,
     canForkThread: false,
     canForkFromTurn: false,
   },
   subagents: {
-    ...AcpProviderCapabilitiesV2.subagents,
+    ...AcpProviderCapabilities.subagents,
     supportsSubagents: true,
     exposesSubagentThreadIds: true,
     emitsSubagentLifecycle: true,
   },
   tools: {
-    ...AcpProviderCapabilitiesV2.tools,
+    ...AcpProviderCapabilities.tools,
     supportsMcpTools: true,
   },
   checkpointing: {
-    ...AcpProviderCapabilitiesV2.checkpointing,
+    ...AcpProviderCapabilities.checkpointing,
     providerCanReadConversationSnapshot: true,
   },
 } satisfies OrchestrationV2ProviderCapabilities;
 
-interface CopilotAdapterV2Options {
-  readonly instanceId: Parameters<typeof makeAcpAdapterV2>[0]["instanceId"];
+interface CopilotAdapterOptions {
+  readonly instanceId: Parameters<typeof makeAcpAdapter>[0]["instanceId"];
   readonly settings: CopilotSettings;
   readonly environment: NodeJS.ProcessEnv;
   readonly selfInvocation: SelfInvocation;
@@ -89,11 +89,11 @@ interface CopilotAdapterV2Options {
   readonly onModelsAdvertised?: (
     models: ReadonlyArray<CopilotAdvertisedModel>,
   ) => Effect.Effect<void>;
-  readonly nativeLogging?: Parameters<typeof makeAcpAdapterV2>[0]["nativeLogging"];
-  readonly continuationRequests?: Parameters<typeof makeAcpAdapterV2>[0]["continuationRequests"];
-  readonly testHooks?: Parameters<typeof makeAcpAdapterV2>[0]["testHooks"];
+  readonly nativeLogging?: Parameters<typeof makeAcpAdapter>[0]["nativeLogging"];
+  readonly continuationRequests?: Parameters<typeof makeAcpAdapter>[0]["continuationRequests"];
+  readonly testHooks?: Parameters<typeof makeAcpAdapter>[0]["testHooks"];
   readonly makeRuntime?: (
-    input: AcpAdapterV2RuntimeInput,
+    input: AcpAdapterRuntimeInput,
   ) => Effect.Effect<
     AcpSessionRuntime.AcpSessionRuntime["Service"],
     EffectAcpErrors.AcpError,
@@ -103,9 +103,9 @@ interface CopilotAdapterV2Options {
 }
 
 function makeCopilotAcpAdapterFlavor(
-  options: CopilotAdapterV2Options,
+  options: CopilotAdapterOptions,
   services: { readonly fileSystem: FileSystem.FileSystem; readonly path: Path.Path },
-): AcpAdapterV2Flavor {
+): AcpAdapterFlavor {
   const routing = makeCopilotSubagentRouting();
   // An empty advertisement means the session offered no model list, not that there are no models.
   const advertiseModels = (models: ReadonlyArray<CopilotAdvertisedModel>): Effect.Effect<void> =>
@@ -115,7 +115,7 @@ function makeCopilotAcpAdapterFlavor(
 
   return {
     driver: COPILOT_PROVIDER,
-    capabilities: CopilotProviderCapabilitiesV2,
+    capabilities: CopilotProviderCapabilities,
     // Copilot rejects client-supplied stdio MCP servers.
     mcpOverHttp: true,
     promptFailure: copilotPromptFailure,
@@ -160,12 +160,12 @@ function makeCopilotAcpAdapterFlavor(
   };
 }
 
-export const makeCopilotAdapterV2 = Effect.fn("makeCopilotAdapterV2")(function* (
-  options: CopilotAdapterV2Options,
+export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
+  options: CopilotAdapterOptions,
 ) {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  return yield* makeAcpAdapterV2({
+  return yield* makeAcpAdapter({
     instanceId: options.instanceId,
     flavor: makeCopilotAcpAdapterFlavor(options, { fileSystem, path }),
     selfInvocation: options.selfInvocation,
@@ -177,7 +177,7 @@ export const makeCopilotAdapterV2 = Effect.fn("makeCopilotAdapterV2")(function* 
   });
 });
 
-export type CopilotAdapterV2DriverEnv =
+export type CopilotAdapterDriverEnv =
   | ChildProcessSpawner.ChildProcessSpawner
   | SecureRandom.SecureRandom
   | FileSystem.FileSystem
@@ -191,33 +191,31 @@ export type CopilotAdapterV2DriverEnv =
  * Builds one instance's adapter from driver input. The driver passes `onModelsAdvertised` so the
  * models a started session reports reach that instance's snapshot.
  */
-export const makeCopilotAdapterV2ForInstance = Effect.fn("makeCopilotAdapterV2ForInstance")(
-  function* (
-    input: ProviderAdapterDriverCreateInput<CopilotSettings>,
-    extras?: Pick<CopilotAdapterV2Options, "onModelsAdvertised">,
-  ) {
-    const hostEnvironment = yield* HostProcess.Environment;
-    const processEnv = yield* mergeProviderInstanceEnvironment(input.environment, hostEnvironment);
-    const selfInvocation = yield* resolveSelfInvocation();
-    const providerEventLoggers = yield* ProviderEventLoggers.ProviderEventLoggers;
-    const continuationRequests = yield* ProviderContinuationRequests.ProviderContinuationRequests;
-    const makeNativeLogger = yield* makeAcpNativeLoggerFactory();
+export const makeCopilotAdapterForInstance = Effect.fn("makeCopilotAdapterForInstance")(function* (
+  input: ProviderAdapterDriverCreateInput<CopilotSettings>,
+  extras?: Pick<CopilotAdapterOptions, "onModelsAdvertised">,
+) {
+  const hostEnvironment = yield* HostProcess.Environment;
+  const processEnv = yield* mergeProviderInstanceEnvironment(input.environment, hostEnvironment);
+  const selfInvocation = yield* resolveSelfInvocation();
+  const providerEventLoggers = yield* ProviderEventLoggers.ProviderEventLoggers;
+  const continuationRequests = yield* ProviderContinuationRequests.ProviderContinuationRequests;
+  const makeNativeLogger = yield* makeAcpNativeLoggerFactory();
 
-    return yield* makeCopilotAdapterV2({
-      instanceId: input.instanceId,
-      settings: { ...input.config, enabled: input.enabled },
-      environment: copilotLaunchEnvironment(input.config, processEnv),
-      selfInvocation,
-      continuationRequests,
-      ...(extras?.onModelsAdvertised === undefined
-        ? {}
-        : { onModelsAdvertised: extras.onModelsAdvertised }),
-      nativeLogging: (threadId) =>
-        makeNativeLogger({
-          nativeEventLogger: providerEventLoggers.native,
-          provider: COPILOT_PROVIDER,
-          threadId,
-        }),
-    });
-  },
-);
+  return yield* makeCopilotAdapter({
+    instanceId: input.instanceId,
+    settings: { ...input.config, enabled: input.enabled },
+    environment: copilotLaunchEnvironment(input.config, processEnv),
+    selfInvocation,
+    continuationRequests,
+    ...(extras?.onModelsAdvertised === undefined
+      ? {}
+      : { onModelsAdvertised: extras.onModelsAdvertised }),
+    nativeLogging: (threadId) =>
+      makeNativeLogger({
+        nativeEventLogger: providerEventLoggers.native,
+        provider: COPILOT_PROVIDER,
+        threadId,
+      }),
+  });
+});

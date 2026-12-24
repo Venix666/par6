@@ -5,6 +5,7 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId, PullRequestDetail, ScopedThreadRef } from "@t3tools/contracts";
+import { useMessages } from "gt-react";
 import { useRef, useState } from "react";
 
 import { useComposerDraftStore } from "~/composerDraftStore";
@@ -36,6 +37,7 @@ export function useUpdateFromBase(input: {
   readonly prepareCheckout: () => Promise<PreparedPullRequestCheckout | null>;
 }) {
   const { environmentId, detail, threadRef } = input;
+  const m = useMessages();
   const serverConfigs = useServerConfigs();
   // A server without the resolver has no `vcs.mergeBase`, so the action must not appear.
   const supported =
@@ -84,7 +86,7 @@ export function useUpdateFromBase(input: {
       if (prepared === null) return;
       if (!prepared.isOnPullRequestHead) {
         toastManager.add(
-          offHeadPullRequestCheckoutToast(sourceControlClients.get(pr.provider).changeRequest),
+          offHeadPullRequestCheckoutToast(sourceControlClients.get(pr.provider).changeRequest, m),
         );
         return;
       }

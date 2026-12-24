@@ -26,7 +26,7 @@ Par3 automatically discovers every Git repository inside the project folder—on
 ## Review, commit, and open pull requests
 
 - **Turn diffs**: Each turn groups changed files by repository. In the Diff pane (web/desktop), **Uncommitted**, **Changes**, and **Commits** read one repository at a time via the repository picker. See [Review turn changes](./source-control.md#review-turn-changes).
-- **Git actions**: Commit, push, and PR actions run per repository—expand a repository in the thread details panel (web/desktop) or open **Git controls** (mobile). Use **Other repositories…** to include untouched repos. PRs link under their own repository.
+- To commit, push, or open a PR on web and desktop, [turn on Git actions](./source-control.md#show-git-actions) and expand a repository. If the list is hidden, turn on **Repositories** too. On mobile, open **Git controls**. Use **Other repositories…** to include untouched repos. PRs link under their own repository.
 
 ## Worktree threads
 
@@ -36,6 +36,7 @@ Par3 automatically discovers every Git repository inside the project folder—on
 - Add more repositories to a running thread from **Other repositories…** (web/desktop) or the mobile Git sheet.
 - Each repository branches from the thread's base branch if it has one, otherwise its own default branch.
 - In a plain project folder, files outside repositories are linked (shared) rather than copied—editing them affects all threads.
+- On Windows without Developer Mode, linked files must be on the same drive as the worktrees folder; files on another drive are left out of the thread folder.
 
 ### Custom worktree layout
 

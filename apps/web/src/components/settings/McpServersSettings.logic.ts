@@ -6,9 +6,9 @@ import {
   type McpGatewayServerToolPolicy,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
-import { msg } from "gt-react";
+import { mSource, msg } from "gt-react";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 const isServerName = Schema.is(McpGatewayServerName);
 
@@ -16,7 +16,7 @@ export function mcpServerNameError(
   name: string,
   servers: ReadonlyArray<McpGatewayServerConfig>,
   id: string,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string | null {
   const trimmed = name.trim();
   if (trimmed === "") return resolve(msg("Enter a name."));
