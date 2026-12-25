@@ -23,8 +23,8 @@ name: Fork upstream sync
 # Contents, Workflows and Pull requests write access. GITHUB_TOKEN cannot push upstream changes
 # to .github/workflows, and pushes made with it do not start other workflows.
 #
-# Scheduled runs only fire from the default branch, so this file lives on fork/main. Skipped on
-# the upstream repository.
+# Scheduled runs only fire from the default branch, so this file lives on fork/main. Only Par3
+# (Pho3niX90) runs it: a fork of Par3 takes updates from Par3, not from T3 Code's main.
 
 on:
   schedule:
@@ -41,7 +41,7 @@ permissions:
 jobs:
   sync:
     name: Sync upstream main into fork/main
-    if: github.repository_owner != 'pingdotgg'
+    if: github.repository_owner == 'Pho3niX90'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
