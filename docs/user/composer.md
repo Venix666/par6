@@ -81,6 +81,7 @@ Give a thread a sidekick to pair its model with a cheaper one. The thread's own 
 - **Precedence**: Your own instructions in a message always take precedence over the lead's sidekick routine, and plan mode doesn't delegate.
 - **How it delegates**: In a project's settings, **Sidekick delegation** turns four habits on or off, all on by default: delegating early with goal-based briefs, adding your latest message to the brief (which sends it to the sidekick's provider), reusing the same sidekick for related work, and listing decisions and unchecked work in its report.
 - **Limits**: In a project's settings, **Sidekick limits** can cap a sidekick task's tool calls or estimated spend, how deep sidekicks delegate, and how many tasks a thread runs at once. All are off by default.
+- **Commits**: Sidekicks are told not to commit. If commits appear in your folder while one is running, Par3 warns you and the lead. Nothing is blocked or undone, and a sidekick working in its own worktree isn't checked.
 - **Silent sidekicks**: A running sidekick that shows nothing for 10 minutes is flagged under **Agents**, where you can retry or stop it. Running commands, open questions and approvals don't count.
 - **Costs**: **Usage** breaks down tokens and cost per model, so the lead's and the sidekick's shares appear separately. Copilot bills per request rather than per token, so a pair that uses Copilot can't be measured there; the lead batches its briefs to make fewer requests.
 

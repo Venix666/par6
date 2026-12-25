@@ -158,8 +158,12 @@ export function sidekickChildPreamble(input: {
     : preamble;
 }
 
+/** How every sidekick brief starts, so the server can tell which tasks were told not to commit. */
+export const SIDEKICK_BRIEF_OPENING =
+  "You are the sidekick on this task: a lead agent wrote this brief and will review your work.";
+
 /** Prepended to a brief that runs on the thread's sidekick. Instructions, not a permission boundary. */
-const SIDEKICK_CHILD_PREAMBLE = `You are the sidekick on this task: a lead agent wrote this brief and will review your work.
+const SIDEKICK_CHILD_PREAMBLE = `${SIDEKICK_BRIEF_OPENING}
 - Stay in the brief's scope. If the brief is wrong or unsafe, say so in your report instead of working around it.
 - Do not commit, and do not delegate the work further.
 - End every turn with a report in this shape:
@@ -170,7 +174,7 @@ const SIDEKICK_CHILD_PREAMBLE = `You are the sidekick on this task: a lead agent
   Workspace: the checkout path, when you work in a separate worktree`;
 
 /** For a sidekick that has its own sidekick (a sidekick chain): it may pass parts of the brief down. */
-const SIDEKICK_CHAIN_CHILD_PREAMBLE = `You are the sidekick on this task: a lead agent wrote this brief and will review your work.
+const SIDEKICK_CHAIN_CHILD_PREAMBLE = `${SIDEKICK_BRIEF_OPENING}
 - Stay in the brief's scope. If the brief is wrong or unsafe, say so in your report instead of working around it.
 - Do not commit. You have a sidekick of your own: delegate self-contained parts of this brief to it and review its reports, but stay accountable for the whole brief.
 - End every turn with a report in this shape:
